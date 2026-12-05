@@ -18,8 +18,21 @@ const SHEETS = {
 };
 
 function getProp_(key) {
-  const val = PropertiesService.getScriptProperties().getProperty(key);
-  if (!val) throw new Error('Properti Skrip "' + key + '" belum diatur.');
+  const k = String(key || '').trim();
+  // Jika key sudah berupa ID Google Drive/Spreadsheet langsung (bukan nama variabel UPPER_CASE), kembalikan langsung
+  if (k.length >= 25 && !/^[A-Z0-9_]+$/.test(k)) {
+    return k;
+  }
+  const val = PropertiesService.getScriptProperties().getProperty(k);
+  if (!val) {
+    // Fallback otomatis ke folder Dealing/Outlet jika folder khusus Execution belum diset di Script Properties
+    if (k.indexOf('FOLDER_') === 0) {
+      const props = PropertiesService.getScriptProperties().getProperties();
+      const fallback = props.FOLDER_PEMASANGAN_ID || props.FOLDER_EXECUTION_ID || props.FOLDER_DEALING_ID || props.FOLDER_OUTLET_ID;
+      if (fallback) return String(fallback).trim();
+    }
+    throw new Error('Properti Skrip "' + k + '" belum diatur.');
+  }
   return val.trim();
 }
 
@@ -159,5 +172,6 @@ function getInitialMasterData() {
     }))
   };
 }
+
 
 

@@ -1,9 +1,12 @@
 ﻿function forceUnlockScreen() {
   ['modalOutletDetail', 'modalVendorExec', 'modalAction', 'modalOutlet', 'modalSpsd'].forEach(id => {
     const el = document.getElementById(id);
-    if (el && (el.classList.contains('hidden') || el.style.display === 'none')) {
+    if (!el) return;
+    const isHidden = el.classList.contains('hidden') || el.style.display === 'none' || el.style.visibility === 'hidden';
+    if (isHidden) {
       el.classList.add('hidden');
       el.style.display = 'none';
+      el.style.visibility = 'hidden';
       el.style.pointerEvents = 'none';
     }
   });
@@ -266,7 +269,7 @@ function showOutletSuccessModal(info) {
     </div>
   `;
 
-  modal.classList.remove('hidden');
+  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
@@ -588,7 +591,7 @@ function openNewOutletModal() {
   const tDisp = document.getElementById('outTipeDisplay');
   if (tInp) tInp.value = '';
   if (tDisp) { tDisp.textContent = 'Pilih Tipe Outlet...'; tDisp.className = 'font-semibold text-slate-400 truncate'; }
-  modal.classList.remove('hidden');
+  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
   renderOutletPhotoPreviews();
   captureOutletGps(true);
@@ -948,11 +951,11 @@ function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = 'none'; modal.style.pointerEvents = 'none'; forceUnlockScreen();
+    modal.style.display = 'none';
+    modal.style.visibility = 'hidden';
+    modal.style.pointerEvents = 'none';
   }
-  if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
-  if (typeof renderOutletCards === 'function') renderOutletCards();
-  if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
+  forceUnlockScreen();
 }
 
 function ensureDealingModalDom() {
@@ -1283,7 +1286,7 @@ function openDealingModalForOutlet(outletId) {
   renderDealingPhotoPreviews();
   renderDealingItemRows();
 
-  modal.classList.remove('hidden');
+  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
@@ -2003,6 +2006,7 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
 
 
