@@ -127,7 +127,7 @@ function saveActivityPhotos_(aktivitas, actorId, photosArray) {
   const propKey = folderKeyMap[aktivitas];
   if (!propKey) throw new Error('Jenis aktivitas foto tidak valid: ' + aktivitas);
 
-  const folder = DriveApp.getFolderById(getProp_(propKey));
+  const resolvedFolderId = String(propKey || "").indexOf("FOLDER_") === 0 ? getProp_(propKey) : (getProp_(propKey) || propKey); const folder = DriveApp.getFolderById(resolvedFolderId);
   const dateStr = formatDDMMYYYY_(new Date());
   const cleanId = String(actorId || 'USER').replace(/[^a-zA-Z0-9_-]/g, '');
   const urls = [];
@@ -172,6 +172,7 @@ function getInitialMasterData() {
     }))
   };
 }
+
 
 
 

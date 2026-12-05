@@ -719,14 +719,34 @@ function getVendorExecutionPhotos(user, data) {
     }
   }
 
-  // 3. Cadangan: Cari langsung di Google Drive folder EXECUTION jika nama file mengandung DOCNO
+    // 3. Cadangan: Cari file EXECUTION_<VendorID>_<DDMMYYYY> di Google Drive jika belum tercatat di sheet
   if (urls.length === 0) {
     try {
-      const files = DriveApp.searchFiles("title contains '" + targetDoc.replace(/'/g, "") + "' and trashed = false");
+      let venId = '';
+      let datePart = '';
+      const mDate = targetDoc.match(/-(\d{4})(\d{2})(\d{2})-/);
+      if (mDate) datePart = mDate[3] + mDate[2] + mDate[1]; // DDMMYYYY
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const tSheet = ss.getSheetByName('Transaksi_SPSD');
+      if (tSheet && tSheet.getLastRow() > 1) {
+        const tv = tSheet.getDataRange().getValues();
+        const th = tv[0].map(h => String(h || '').trim());
+        const dCol = Math.max(0, th.indexOf('DOCNO'));
+        const vCol = th.indexOf('Vendor_ID');
+        for (let r = 1; r < tv.length; r++) {
+          if (String(tv[r][dCol] || '').trim().toUpperCase() === targetDoc && vCol >= 0) {
+            venId = String(tv[r][vCol] || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+            break;
+          }
+        }
+      }
+      const prefix = venId ? ('EXECUTION_' + venId + '_') : 'EXECUTION_';
+      const files = DriveApp.searchFiles("title contains '" + prefix + "' and trashed = false");
       while (files.hasNext()) {
         const f = files.next();
+        const fname = String(f.getName() || '');
         const mime = String(f.getMimeType() || '');
-        if (mime.indexOf('image/') === 0) {
+        if (mime.indexOf('image/') === 0 && (!datePart || fname.indexOf(datePart) !== -1 || fname.indexOf(targetDoc) !== -1)) {
           const u = 'https://drive.google.com/uc?export=view&id=' + f.getId();
           if (urls.indexOf(u) === -1) urls.push(u);
         }
@@ -802,3 +822,4 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
