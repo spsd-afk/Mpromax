@@ -1,4 +1,44 @@
-﻿function forceUnlockScreen() {
+﻿(function setupAutoModalFix() {
+  function syncModalState(el) {
+    if (!el || !el.classList) return;
+    if (el.classList.contains('hidden')) {
+      el.style.display = 'none';
+      el.style.visibility = 'hidden';
+      el.style.pointerEvents = 'none';
+    } else if (el.style.display === 'none') {
+      el.style.display = 'flex';
+      el.style.visibility = 'visible';
+      el.style.pointerEvents = 'auto';
+    }
+  }
+
+  function initObserver() {
+    document.querySelectorAll('[id*="modal" i], .fixed.inset-0').forEach(el => {
+      syncModalState(el);
+      new MutationObserver(() => syncModalState(el)).observe(el, {
+        attributes: true,
+        attributeFilter: ['class']
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initObserver);
+  } else {
+    initObserver();
+  }
+
+  // Pastikan setiap klik kartu/tombol langsung membuka kunci layar jika sempat tertahan
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[onclick*="openOutletDetailModal"], [onclick*="openActionModal"]');
+    if (btn) {
+      document.body.style.overflow = '';
+      document.body.style.pointerEvents = 'auto';
+      if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
+    }
+  }, true);
+})();
+function forceUnlockScreen() {
   ['modalOutletDetail', 'modalVendorExec', 'modalAction', 'modalOutlet', 'modalSpsd'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -2027,16 +2067,33 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
 
 
 function printVendorExecutionDocument(docNo) {
-  const allTrx = (typeof appState !== 'undefined' && Array.isArray(appState.transaksiList)) ? appState.transaksiList : [];
-  const trx = allTrx.find(t => String(t.DOCNO || t.docNo || '').trim() === String(docNo || '').trim());
+  const targetDoc = String(docNo || '').trim().toUpperCase();
+
+  // Cari transaksi dari seluruh kemungkinan penyimpanan di appState maupun outlet
+  const candidates = [];
+  if (typeof appState !== 'undefined' && appState) {
+    Object.keys(appState).forEach(k => {
+      if (Array.isArray(appState[k])) candidates.push(...appState[k]);
+    });
+  }
+  if (typeof getEffectiveOutletsWithDeals === 'function') {
+    getEffectiveOutletsWithDeals().forEach(o => {
+      if (Array.isArray(o.deals)) candidates.push(...o.deals);
+      if (Array.isArray(o.transaksi)) candidates.push(...o.transaksi);
+    });
+  }
+
+  const trx = candidates.find(t => t && String(t.DOCNO || t.docNo || '').trim().toUpperCase() === targetDoc);
   if (!trx) return alert('Data dokumen eksekusi tidak ditemukan.');
 
-  const outlets = (typeof appState !== 'undefined' && Array.isArray(appState.outletList)) ? appState.outletList : [];
-  const outlet = outlets.find(o => String(o.Outlet_ID || '').trim() === String(trx.Outlet_ID || '').trim()) || {};
+  const outlets = typeof getEffectiveOutletsWithDeals === 'function'
+    ? getEffectiveOutletsWithDeals()
+    : ((typeof appState !== 'undefined' && Array.isArray(appState.outletList)) ? appState.outletList : []);
+  const outlet = outlets.find(o => String(o.Outlet_ID || o.outletId || '').trim().toUpperCase() === String(trx.Outlet_ID || trx.outletId || '').trim().toUpperCase()) || {};
 
   const vendorLabel = typeof resolveVendorDisplayName === 'function'
     ? resolveVendorDisplayName(trx.Vendor_ID)
-    : (trx.Vendor_ID || (appState.sessionUser && appState.sessionUser.name) || '-');
+    : (trx.Vendor_ID || (typeof appState !== 'undefined' && appState.sessionUser && appState.sessionUser.name) || '-');
 
   const items = Array.isArray(trx.items) ? trx.items : [];
   const itemRows = items.length
@@ -2058,7 +2115,6 @@ function printVendorExecutionDocument(docNo) {
       }).join('')
     : '<tr><td colspan="5" style="text-align:center;">Tidak ada rincian item</td></tr>';
 
-  // Kumpulkan seluruh URL foto bukti eksekusi / pemasangan dari kolom foto yang tersedia
   const photoUrls = [];
   Object.keys(trx).forEach(k => {
     const kl = k.toLowerCase();
