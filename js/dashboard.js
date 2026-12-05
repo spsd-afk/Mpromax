@@ -167,52 +167,27 @@ function updateStats() {
   const executedCount = activeTrx.filter(isExecuted).length;
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
 
-  const strip = document.getElementById('pipelineBreakdownStrip');
-  if (strip) strip.remove();
-
-  const kpiHost = document.getElementById('kpiPipelineBar');
-  if (kpiHost) kpiHost.remove();
-
   const homeEl = document.getElementById('viewHome');
   if (!homeEl) return;
 
-  const labelMap = [
-    { key: 'outlet', val: totalOutlets, sub: null },
-    { key: 'dealing', val: totalDealing, sub: null },
-    { key: 'execution', val: executedCount, sub: null },
-    { key: 'confirm', val: completedCount, sub: `Completed: ${completedCount}` }
-  ];
-
-  homeEl.querySelectorAll('div').forEach(el => {
-    if (el.children.length > 0) return;
-    const raw = (el.textContent || '').trim();
-    const low = raw.toLowerCase();
-
-    const matchedLabel = labelMap.find(m => low === m.key || low.startsWith(m.key + ' '));
-    if (matchedLabel && el.parentElement) {
-      const numNode = Array.from(el.parentElement.querySelectorAll('div, span, p, strong')).find(node => {
-        if (node === el || node.children.length > 0) return false;
-        const t = (node.textContent || '').trim();
-        return /^\d+$/.test(t) && !/^0[1-4]$/.test(t);
-      });
-      if (numNode) numNode.textContent = String(matchedLabel.val);
-
-      if (matchedLabel.sub) {
-        let compBadge = el.parentElement.querySelector('[data-completed-badge="1"]');
-        if (!compBadge) {
-          compBadge = document.createElement('div');
-          compBadge.dataset.completedBadge = '1';
-          compBadge.className = 'text-[10px] font-bold text-emerald-700 mt-0.5';
-          el.parentElement.appendChild(compBadge);
-        }
-        compBadge.textContent = matchedLabel.sub;
+  homeEl.querySelectorAll('div, span').forEach(el => {
+    const t = (el.textContent || '').trim();
+    if (/^0[1-4]$/.test(t) && el.children.length === 0) {
+      const card = el.closest('[class*="rounded"]') || el.parentElement;
+      if (card && card.parentElement && card.parentElement.children.length === 4) {
+        card.parentElement.style.display = 'none';
+      } else if (card) {
+        card.style.display = 'none';
       }
     }
-
-    if (/total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw)) {
-      el.textContent = String(totalDealing);
-    }
   });
+
+  const totalEl = Array.from(homeEl.querySelectorAll('div, span, p, strong')).find(el => {
+    if (el.children.length > 0) return false;
+    const raw = (el.textContent || '').trim();
+    return /total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw);
+  });
+  if (totalEl) totalEl.textContent = String(totalDealing);
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -315,6 +290,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
