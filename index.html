@@ -5,17 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>MPromax – Mayora Promo & Agreement Execution</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #e2e8f0; }
-    .loader { border: 3px solid #f1f5f9; border-top: 3px solid #b91c1c; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.8s linear infinite; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  </style>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="text-slate-800 antialiased">
 
-  <!-- MOBILE SHELL CONTAINER -->
   <div class="max-w-[430px] mx-auto min-h-screen bg-slate-50 shadow-2xl relative flex flex-col">
 
     <!-- LOADING OVERLAY -->
@@ -26,7 +19,7 @@
       </div>
     </div>
 
-    <!-- ==================== UNIFIED SINGLE LOGIN SCREEN ==================== -->
+    <!-- LOGIN SCREEN -->
     <div id="loginScreen" class="flex-1 flex flex-col bg-white">
       <div class="bg-gradient-to-br from-red-700 via-red-800 to-red-950 pt-14 pb-16 px-6 rounded-b-[36px] text-white shadow-lg">
         <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center mb-4 border border-white/20">
@@ -65,12 +58,11 @@
       </form>
     </div>
 
-    <!-- ==================== MAIN MOBILE APP ==================== -->
+    <!-- MAIN MOBILE APP -->
     <div id="appScreen" class="hidden flex-1 flex flex-col pb-24">
 
       <!-- TAB 1 & 2: BERANDA & DOKUMEN -->
       <div id="viewHome" class="flex-1 flex flex-col">
-        <!-- CURVED TOP HEADER -->
         <header class="bg-gradient-to-br from-red-700 via-red-800 to-red-950 text-white pt-5 pb-16 px-5 rounded-b-[32px] shadow-md">
           <div class="flex items-center justify-between">
             <div>
@@ -87,7 +79,7 @@
           </div>
         </header>
 
-        <!-- FLOATING SUMMARY CARD (OVERLAPPING HEADER) -->
+        <!-- FLOATING SUMMARY CARD -->
         <section class="px-4 -mt-11">
           <div class="bg-white rounded-2xl shadow-md border border-slate-100 p-4">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -98,7 +90,6 @@
               <button onclick="selectStageFilter('ALL')" class="text-[11px] font-semibold text-red-700 bg-red-50 px-3 py-1.5 rounded-full">Lihat Semua</button>
             </div>
 
-            <!-- 4 STAGE MINI METRICS -->
             <div class="grid grid-cols-4 gap-2 pt-3 text-center">
               <button onclick="selectStageFilter('OUTLET')" class="p-1.5 rounded-xl hover:bg-amber-50 transition">
                 <div class="w-8 h-8 mx-auto rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-xs mb-1">01</div>
@@ -173,7 +164,7 @@
           </div>
         </section>
 
-        <!-- MOBILE TRANSACTION CARDS LIST -->
+        <!-- TRANSACTION CARDS LIST -->
         <section class="px-4 mt-3 space-y-3" id="cardListContainer">
           <div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-100">Memuat daftar dokumen...</div>
         </section>
@@ -225,7 +216,7 @@
         </div>
       </div>
 
-      <!-- BOTTOM NAVIGATION BAR (FIXED IN MOBILE SHELL) -->
+      <!-- BOTTOM NAVIGATION BAR -->
       <nav class="fixed bottom-0 inset-x-0 max-w-[430px] mx-auto bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2 flex items-center justify-around z-30">
         <button onclick="switchBottomTab('HOME')" id="navHome" class="nav-btn flex flex-col items-center gap-0.5 text-red-700">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -237,7 +228,6 @@
           <span class="text-[10px] font-semibold">Dokumen</span>
         </button>
 
-        <!-- CENTER FLOATING ACTION BUTTON -->
         <button onclick="openNewOutletModal()" class="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-red-600 to-red-800 text-white shadow-lg shadow-red-900/30 flex items-center justify-center border-4 border-slate-50 active:scale-95 transition">
           <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
@@ -254,12 +244,12 @@
       </nav>
     </div>
 
-    <!-- ==================== MOBILE BOTTOM-SHEET MODAL ==================== -->
+    <!-- MOBILE BOTTOM-SHEET MODAL -->
     <div id="actionModal" class="fixed inset-0 bg-slate-900/60 hidden items-end justify-center z-40">
       <div class="bg-white w-full max-w-[430px] rounded-t-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
         <div class="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
           <h3 id="modalTitle" class="font-bold text-sm">Proses Dokumen</h3>
-          <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white text-base leading-none">×</button>
+          <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white text-base leading-none">&times;</button>
         </div>
         <div id="modalBody" class="p-5 overflow-y-auto space-y-3.5 text-xs"></div>
       </div>
@@ -267,367 +257,11 @@
 
   </div>
 
-  <script>
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxMwcRxLvIQFr8h7i_oNjaJFGJZGMT1LOdRcgHjp5nixLlCMmVxLNBCbsrBO-Yai9EK/exec';
-
-    let currentStageFilter = 'ALL';
-    let sessionUser = null;
-    let catalogs = {};
-    let outletList = [];
-    let dashboardCache = { transaksi: [] };
-
-    function setLoading(show, text = 'Memproses data...') {
-      document.getElementById('loadingText').textContent = text;
-      const el = document.getElementById('loadingOverlay');
-      el.classList.toggle('hidden', !show);
-      el.classList.toggle('flex', show);
-    }
-
-    async function callGasApi(action, payload = {}) {
-      const res = await fetch(GAS_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, ...payload })
-      });
-      if (!res.ok) throw new Error('HTTP Error ' + res.status);
-      const data = await res.json();
-      if (data && data.success === false) {
-        throw new Error(data.message || 'Permintaan ditolak oleh server.');
-      }
-      return data;
-    }
-
-    async function handleLogin(e) {
-      e.preventDefault();
-      const userId = document.getElementById('inpUserId').value.trim();
-      const pin = document.getElementById('inpPin').value.trim();
-      const errBox = document.getElementById('loginError');
-      errBox.classList.add('hidden');
-
-      setLoading(true, 'Memverifikasi akun...');
-      try {
-        let res;
-        try {
-          res = await callGasApi('login', { loginType: 'INTERNAL', userId, pin });
-          if (!res || (!res.userId && !res.user && !res.data)) throw new Error('Coba vendor');
-        } catch (_) {
-          res = await callGasApi('login', { loginType: 'VENDOR', userId, pin });
-        }
-        sessionUser = res.user || res.data || { ...res, id: res.userId || userId };
-        localStorage.setItem('mpromax_user', JSON.stringify(sessionUser));
-        enterApp();
-      } catch (err) {
-        errBox.textContent = err.message || 'User ID / Vendor ID atau PIN tidak sesuai.';
-        errBox.classList.remove('hidden');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    function enterApp() {
-      document.getElementById('loginScreen').classList.add('hidden');
-      document.getElementById('appScreen').classList.remove('hidden');
-
-      const displayName = sessionUser.nama || sessionUser.userId || sessionUser.id;
-      const displayId = sessionUser.userId || sessionUser.id || '-';
-      const role = sessionUser.role || sessionUser.userType || 'USER';
-
-      document.getElementById('lblUserName').textContent = displayName;
-      document.getElementById('badgeRole').textContent = role;
-      document.getElementById('lblUserScope').textContent = `ID: ${displayId}`;
-
-      document.getElementById('accAvatar').textContent = (displayName[0] || 'U').toUpperCase();
-      document.getElementById('accName').textContent = displayName;
-      document.getElementById('accId').textContent = `ID: ${displayId}`;
-      document.getElementById('accRole').textContent = role;
-      document.getElementById('accNfpm').textContent = sessionUser.nfpmId || 'ALL';
-      document.getElementById('accGrfpm').textContent = sessionUser.grfpmId || 'ALL';
-      document.getElementById('accRfpm').textContent = sessionUser.rfpmId || 'ALL';
-
-      if (role.toUpperCase() === 'VENDOR') {
-        document.getElementById('btnQuickOutlet').classList.add('opacity-40', 'pointer-events-none');
-      }
-      loadDashboardData();
-    }
-
-    function handleLogout() {
-      localStorage.removeItem('mpromax_user');
-      sessionUser = null;
-      document.getElementById('appScreen').classList.add('hidden');
-      document.getElementById('loginScreen').classList.remove('hidden');
-    }
-
-    function switchBottomTab(tab) {
-      document.getElementById('viewHome').classList.toggle('hidden', tab !== 'HOME' && tab !== 'DOCS');
-      document.getElementById('viewOutlets').classList.toggle('hidden', tab !== 'OUTLETS');
-      document.getElementById('viewAccount').classList.toggle('hidden', tab !== 'ACCOUNT');
-      document.getElementById('quickAccessSection').classList.toggle('hidden', tab === 'DOCS');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.remove('text-red-700');
-        btn.classList.add('text-slate-400');
-      });
-      const activeMap = { HOME: 'navHome', DOCS: 'navDocs', OUTLETS: 'navOutlets', ACCOUNT: 'navAccount' };
-      const activeBtn = document.getElementById(activeMap[tab]);
-      if (activeBtn) {
-        activeBtn.classList.remove('text-slate-400');
-        activeBtn.classList.add('text-red-700');
-      }
-      if (tab === 'OUTLETS') renderOutletCards();
-    }
-
-    async function loadDashboardData() {
-      setLoading(true, 'Sinkronisasi data...');
-      try {
-        const res = await callGasApi('getDashboard', { user: sessionUser });
-        dashboardCache.transaksi = Array.isArray(res.transaksi) ? res.transaksi : (Array.isArray(res.data) ? res.data : []);
-        catalogs = res.catalogs || {};
-        outletList = Array.isArray(res.outlets) ? res.outlets : [];
-        updateStats();
-        renderTransaksiCards();
-      } catch (err) {
-        alert('Gagal memuat dashboard: ' + err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    function updateStats() {
-      const list = dashboardCache.transaksi;
-      document.getElementById('statTotal').textContent = list.length;
-      document.getElementById('statOutlet').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('OUTLET')).length;
-      document.getElementById('statDealing').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('DEALING')).length;
-      document.getElementById('statExecution').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('EXECUTION')).length;
-      document.getElementById('statConfirmation').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('CONFIRMATION')).length;
-    }
-
-    function selectStageFilter(stage) {
-      currentStageFilter = stage;
-      document.querySelectorAll('.stage-chip').forEach(chip => {
-        const active = chip.dataset.stage === stage;
-        chip.className = active
-          ? 'stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-red-700 text-white whitespace-nowrap'
-          : 'stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap';
-      });
-      renderTransaksiCards();
-    }
-
-    function getStageStepIndex(stageStr) {
-      const s = (stageStr || '').toUpperCase();
-      if (s.includes('CONFIRMATION')) return 4;
-      if (s.includes('EXECUTION')) return 3;
-      if (s.includes('DEALING')) return 2;
-      return 1;
-    }
-
-    function renderTransaksiCards() {
-      const container = document.getElementById('cardListContainer');
-      const q = document.getElementById('searchQuery').value.toLowerCase();
-
-      const filtered = dashboardCache.transaksi.filter(item => {
-        const matchStage = currentStageFilter === 'ALL' || (item.stage || '').toUpperCase().includes(currentStageFilter);
-        const text = `${item.aktivitas_id || ''} ${item.nama_outlet || ''} ${item.kota || ''} ${item.vendor_nama || ''} ${item.program || ''}`.toLowerCase();
-        return matchStage && text.includes(q);
-      });
-
-      if (!filtered.length) {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
-            <div class="text-xs font-semibold text-slate-500">Belum ada dokumen ditemukan</div>
-            <p class="text-[11px] text-slate-400 mt-1">Tekan tombol + di bawah untuk registrasi outlet baru.</p>
-          </div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(item => {
-        const step = getStageStepIndex(item.stage);
-        return `
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-md">${item.aktivitas_id || '-'}</span>
-              <h4 class="font-bold text-sm text-slate-800 mt-1">${item.nama_outlet || 'Nama Outlet'}</h4>
-              <p class="text-[11px] text-slate-500">${item.kota || '-'}</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${item.status || item.stage || 'BARU'}</span>
-          </div>
-
-          <!-- 4-STEP TIMELINE BAR -->
-          <div class="grid grid-cols-4 gap-1.5 pt-1">
-            ${['01. Outlet', '02. Dealing', '03. Exec', '04. Confirm'].map((label, idx) => {
-              const done = (idx + 1) <= step;
-              return `
-                <div>
-                  <div class="h-1.5 rounded-full ${done ? 'bg-red-700' : 'bg-slate-200'}"></div>
-                  <div class="text-[9px] mt-1 font-semibold ${done ? 'text-red-700' : 'text-slate-400'}">${label}</div>
-                </div>`;
-            }).join('')}
-          </div>
-
-          <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <div class="text-slate-500 truncate max-w-[60%]">
-              Program: <strong class="text-slate-700">${item.program || '-'}</strong>
-            </div>
-            <button onclick="openStageModal('${item.aktivitas_id}')" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl active:scale-95 transition">
-              Proses
-            </button>
-          </div>
-        </div>`;
-      }).join('');
-    }
-
-    function renderOutletCards() {
-      const container = document.getElementById('outletListContainer');
-      if (!outletList.length) {
-        container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data outlet terdaftar.</div>';
-        return;
-      }
-      container.innerHTML = outletList.map(o => `
-        <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm flex items-center justify-between">
-          <div>
-            <div class="font-bold text-xs text-slate-800">${o.nama_outlet || o.nama || '-'}</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">${o.alamat || '-'} • ${o.kota || '-'}</div>
-          </div>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Aktif</span>
-        </div>
-      `).join('');
-    }
-
-    function closeModal() {
-      const m = document.getElementById('actionModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function openNewOutletModal() {
-      document.getElementById('modalTitle').textContent = '01. Registrasi Outlet Baru';
-      document.getElementById('modalBody').innerHTML = `
-        <form onsubmit="submitNewOutlet(event)" class="space-y-3">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Nama Outlet / Toko</label>
-            <input type="text" id="outNama" required placeholder="Contoh: Toko Berkah Jaya" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap</label>
-            <textarea id="outAlamat" required rows="2" placeholder="Nama jalan, nomor, kelurahan..." class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50"></textarea>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Kota / Kabupaten</label>
-            <input type="text" id="outKota" required placeholder="Contoh: Jakarta Barat" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Foto Tampak Depan Outlet (Kamera)</label>
-            <input type="file" id="outFoto" accept="image/*" capture="environment" required class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-semibold file:bg-red-50 file:text-red-700">
-          </div>
-          <div class="pt-2 flex gap-2">
-            <button type="button" onclick="closeModal()" class="flex-1 py-3 border border-slate-200 rounded-xl font-semibold">Batal</button>
-            <button type="submit" class="flex-1 py-3 bg-red-700 text-white font-bold rounded-xl shadow">Simpan Outlet</button>
-          </div>
-        </form>
-      `;
-      const m = document.getElementById('actionModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function submitNewOutlet(e) {
-      e.preventDefault();
-      const fileInput = document.getElementById('outFoto');
-      setLoading(true, 'Mengunggah foto & menyimpan outlet...');
-      try {
-        const base64 = fileInput.files[0] ? await fileToBase64(fileInput.files[0]) : '';
-        await callGasApi('createOutlet', {
-          user: sessionUser,
-          nama_outlet: document.getElementById('outNama').value.trim(),
-          alamat: document.getElementById('outAlamat').value.trim(),
-          kota: document.getElementById('outKota').value.trim(),
-          fotoBase64: base64
-        });
-        closeModal();
-        loadDashboardData();
-      } catch (err) {
-        alert('Gagal menyimpan outlet: ' + err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    function openStageModal(aktivitasId) {
-      const item = dashboardCache.transaksi.find(x => x.aktivitas_id === aktivitasId);
-      if (!item) return;
-      document.getElementById('modalTitle').textContent = `Proses: ${aktivitasId}`;
-      document.getElementById('modalBody').innerHTML = `
-        <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-          <div class="font-bold text-slate-800 text-sm">${item.nama_outlet || '-'}</div>
-          <div class="text-slate-500">Tahap: <strong class="text-red-700">${item.stage || '-'}</strong> • Status: <strong>${item.status || '-'}</strong></div>
-        </div>
-        <form onsubmit="submitStageUpdate(event, '${aktivitasId}')" class="space-y-3">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Keputusan Proses</label>
-            <select id="stgDecision" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-white">
-              <option value="APPROVE">Setujui / Lanjut Tahap Berikutnya</option>
-              <option value="REVISE">Kembalikan untuk Revisi</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Foto Dokumentasi Lapangan</label>
-            <input type="file" id="stgFoto" accept="image/*" capture="environment" class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-semibold file:bg-red-50 file:text-red-700">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Catatan Lapangan</label>
-            <textarea id="stgNotes" rows="2" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50" placeholder="Tambahkan catatan verifikasi..."></textarea>
-          </div>
-          <div class="pt-2 flex gap-2">
-            <button type="button" onclick="closeModal()" class="flex-1 py-3 border border-slate-200 rounded-xl font-semibold">Tutup</button>
-            <button type="submit" class="flex-1 py-3 bg-red-700 text-white font-bold rounded-xl shadow">Kirim Update</button>
-          </div>
-        </form>
-      `;
-      const m = document.getElementById('actionModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    async function submitStageUpdate(e, aktivitasId) {
-      e.preventDefault();
-      const fileInput = document.getElementById('stgFoto');
-      setLoading(true, 'Menyimpan pembaruan...');
-      try {
-        const base64 = fileInput.files[0] ? await fileToBase64(fileInput.files[0]) : '';
-        await callGasApi('updateTransaksiStage', {
-          user: sessionUser,
-          aktivitas_id: aktivitasId,
-          decision: document.getElementById('stgDecision').value,
-          notes: document.getElementById('stgNotes').value.trim(),
-          fotoBase64: base64
-        });
-        closeModal();
-        loadDashboardData();
-      } catch (err) {
-        alert('Gagal memproses dokumen: ' + err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      const saved = localStorage.getItem('mpromax_user');
-      if (saved) {
-        try {
-          sessionUser = JSON.parse(saved);
-          enterApp();
-        } catch (_) {}
-      }
-    });
-  </script>
+  <!-- MODULAR SCRIPTS -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/modals.js"></script>
 </body>
 </html>
