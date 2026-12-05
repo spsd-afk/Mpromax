@@ -1,28 +1,94 @@
-﻿function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls) {
+﻿function getOrCreateLogExecSheet_(ss) {
+  if (!ss) return null;
+  const allSheets = ss.getSheets();
+  let logSheet = allSheets.find(s => s.getName().trim().toUpperCase() === 'LOG_EXECUTION_CONFIRM');
+  if (!logSheet) {
+    logSheet = ss.insertSheet('Log_Execution_Confirm');
+  }
+  if (logSheet.getLastRow() === 0) {
+    logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+  }
+  return logSheet;
+}
+
+function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls) {
+  const ss = (typeof getDB_ === 'function') ? getDB_() : (trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet());
+  const logSheet = getOrCreateLogExecSheet_(ss);
+  if (!logSheet) throw new Error('Gagal mengakses atau membuat sheet Log_Execution_Confirm');
+
+  const urlsStr = Array.isArray(photoUrls)
+    ? photoUrls.map(normalizeDriveThumbUrl_).filter(Boolean).join(', ')
+    : normalizeDriveThumbUrl_(photoUrls);
+  const nextSeq = Math.max(1, logSheet.getLastRow());
+  logSheet.appendRow([
+    String(docNo || '').trim() + '-L' + nextSeq,
+    String(docNo || '').trim(),
+    String(outletId || '').trim(),
+    String(actorId || '').trim(),
+    String(aktivitas || '').trim().toUpperCase(),
+    String(statusLabel || '').trim(),
+    urlsStr,
+    new Date()
+  ]);
+  SpreadsheetApp.flush();
+}
+
+function syncExistingLogsIfEmpty_() {
   try {
-    const ss = (typeof getDB_ === 'function') ? getDB_() : (trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet());
+    const ss = (typeof getDB_ === 'function') ? getDB_() : SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
-    const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
-    let logSheet = ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm');
-    if (!logSheet) {
-      logSheet = ss.insertSheet('Log_Execution_Confirm');
-      logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    const logSheet = getOrCreateLogExecSheet_(ss);
+    if (!logSheet || logSheet.getLastRow() > 1) return;
+
+    const trxSheet = ss.getSheets().find(s => s.getName().trim().toUpperCase() === 'TRANSAKSI_SPSD');
+    if (!trxSheet || trxSheet.getLastRow() < 2) return;
+
+    const vals = trxSheet.getDataRange().getValues();
+    const hdr = vals[0].map(h => String(h || '').trim());
+    const docIdx = hdr.indexOf('DOCNO');
+    const outIdx = hdr.indexOf('Outlet_ID');
+    const venIdx = hdr.indexOf('Vendor_ID');
+    const stIdx  = hdr.indexOf('Status_Alur');
+    const fExecIdx = hdr.findIndex(h => h.toLowerCase().includes('exec') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
+    const fConfIdx = hdr.findIndex(h => h.toLowerCase().includes('confirm') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
+
+    for (let r = 1; r < vals.length; r++) {
+      const docNo = docIdx >= 0 ? String(vals[r][docIdx] || '').trim() : '';
+      const st = stIdx >= 0 ? String(vals[r][stIdx] || '').trim().toUpperCase() : '';
+      if (!docNo) continue;
+      const outId = outIdx >= 0 ? String(vals[r][outIdx] || '').trim() : '';
+      const venId = venIdx >= 0 ? String(vals[r][venIdx] || '').trim() : '';
+      const execUrl = fExecIdx >= 0 ? String(vals[r][fExecIdx] || '').trim() : '';
+      const confUrl = fConfIdx >= 0 ? String(vals[r][fConfIdx] || '').trim() : '';
+
+      if (st === 'MENUNGGU KONFIRMASI' || st === 'COMPLETED' || execUrl) {
+        logSheet.appendRow([
+          docNo + '-L' + logSheet.getLastRow(),
+          docNo,
+          outId,
+          venId,
+          'EXECUTION',
+          'MENUNGGU KONFIRMASI',
+          execUrl,
+          new Date()
+        ]);
+      }
+      if (st === 'COMPLETED' || confUrl) {
+        logSheet.appendRow([
+          docNo + '-L' + logSheet.getLastRow(),
+          docNo,
+          outId,
+          venId,
+          'CONFIRMATION',
+          'COMPLETED',
+          confUrl,
+          new Date()
+        ]);
+      }
     }
-    const urlsStr = Array.isArray(photoUrls) ? photoUrls.filter(Boolean).join(', ') : String(photoUrls || '').trim();
-    const nextSeq = Math.max(1, logSheet.getLastRow());
-    logSheet.appendRow([
-      String(docNo || '').trim() + '-L' + nextSeq,
-      String(docNo || '').trim(),
-      String(outletId || '').trim(),
-      String(actorId || '').trim(),
-      String(aktivitas || '').trim().toUpperCase(),
-      String(statusLabel || '').trim(),
-      urlsStr,
-      new Date()
-    ]);
     SpreadsheetApp.flush();
-  } catch (errLog) {
-    Logger.log('appendExecutionConfirmLog_ error: ' + errLog);
+  } catch (e) {
+    Logger.log('syncExistingLogsIfEmpty_ error: ' + e);
   }
 }
 
@@ -35,12 +101,6 @@ function normalizeDriveThumbUrl_(rawUrl) {
   }
   return s;
 }
-
-/**
- * 03_Transaksi_Execution.gs
- * Alur Transaksi SPSD (ASPS pilih Vendor), Mapping AP Admin RFPM, Vendor Execution & Internal Confirmation
- */
-
 function generateDocNo_() {
   const trx = readAll_(SHEETS.TRANSAKSI);
   const nextNum = trx.length + 1;
@@ -463,6 +523,7 @@ function migrateDatabaseV2(user, data) {
 
 
 function getDashboardData(user) {
+  syncExistingLogsIfEmpty_();
   const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const shTrx = ss.getSheetByName('Transaksi_SPSD');
   if (!shTrx || shTrx.getLastRow() <= 1) return { success: true, transaksi: [] };
@@ -900,6 +961,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 
