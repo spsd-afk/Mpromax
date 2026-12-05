@@ -159,74 +159,60 @@ function updateStats() {
   const totalOutlets = outletList.length;
   const totalDealing = activeTrx.length;
 
-  const isMapped = (t) => {
-    const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || '').trim();
-    const st = String(t.Status_Alur || t.status || '').toUpperCase();
-    return Boolean(ap) || st.includes('EXECUTION') || st.includes('READY') || st.includes('KONFIRMASI') || st.includes('COMPLETED');
-  };
-
-  const mappedCount = activeTrx.filter(isMapped).length;
-  const unmappedCount = Math.max(0, totalDealing - mappedCount);
-
   const isExecuted = (t) => {
     const st = String(t.Status_Alur || t.status || '').toUpperCase();
     return st.includes('KONFIRMASI') || st.includes('COMPLETED');
   };
 
   const executedCount = activeTrx.filter(isExecuted).length;
-  const pendingExecCount = Math.max(0, mappedCount - executedCount);
-
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
-  const pendingConfCount = Math.max(0, executedCount - completedCount);
+
+  const strip = document.getElementById('pipelineBreakdownStrip');
+  if (strip) strip.remove();
 
   const kpiHost = document.getElementById('kpiPipelineBar');
   if (kpiHost) kpiHost.remove();
 
   const homeEl = document.getElementById('viewHome');
-  if (homeEl) {
-    const labelMap = [
-      { key: 'outlet', val: totalOutlets },
-      { key: 'dealing', val: totalDealing },
-      { key: 'execution', val: executedCount },
-      { key: 'confirm', val: completedCount }
-    ];
+  if (!homeEl) return;
 
-    homeEl.querySelectorAll('div').forEach(el => {
-      if (el.children.length > 0) return;
-      const raw = (el.textContent || '').trim();
-      const low = raw.toLowerCase();
+  const labelMap = [
+    { key: 'outlet', val: totalOutlets, sub: null },
+    { key: 'dealing', val: totalDealing, sub: null },
+    { key: 'execution', val: executedCount, sub: null },
+    { key: 'confirm', val: completedCount, sub: `Completed: ${completedCount}` }
+  ];
 
-      const matchedLabel = labelMap.find(m => low === m.key || low.startsWith(m.key + ' '));
-      if (matchedLabel && el.parentElement) {
-        const numNode = Array.from(el.parentElement.querySelectorAll('div, span, p, strong')).find(node => {
-          if (node === el || node.children.length > 0) return false;
-          const t = (node.textContent || '').trim();
-          return /^\d+$/.test(t) && !/^0[1-4]$/.test(t);
-        });
-        if (numNode) numNode.textContent = String(matchedLabel.val);
+  homeEl.querySelectorAll('div').forEach(el => {
+    if (el.children.length > 0) return;
+    const raw = (el.textContent || '').trim();
+    const low = raw.toLowerCase();
+
+    const matchedLabel = labelMap.find(m => low === m.key || low.startsWith(m.key + ' '));
+    if (matchedLabel && el.parentElement) {
+      const numNode = Array.from(el.parentElement.querySelectorAll('div, span, p, strong')).find(node => {
+        if (node === el || node.children.length > 0) return false;
+        const t = (node.textContent || '').trim();
+        return /^\d+$/.test(t) && !/^0[1-4]$/.test(t);
+      });
+      if (numNode) numNode.textContent = String(matchedLabel.val);
+
+      if (matchedLabel.sub) {
+        let compBadge = el.parentElement.querySelector('[data-completed-badge="1"]');
+        if (!compBadge) {
+          compBadge = document.createElement('div');
+          compBadge.dataset.completedBadge = '1';
+          compBadge.className = 'text-[10px] font-bold text-emerald-700 mt-0.5';
+          el.parentElement.appendChild(compBadge);
+        }
+        compBadge.textContent = matchedLabel.sub;
       }
-
-      if (/total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw)) {
-        el.textContent = String(totalDealing);
-      }
-    });
-
-    let strip = document.getElementById('pipelineBreakdownStrip');
-    const quickSec = document.getElementById('quickAccessSection');
-    if (!strip && quickSec && quickSec.parentElement) {
-      strip = document.createElement('div');
-      strip.id = 'pipelineBreakdownStrip';
-      strip.className = 'mx-4 mt-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2';
-      quickSec.parentElement.insertBefore(strip, quickSec);
     }
-    if (strip) {
-      strip.innerHTML = `
-        <span><strong>Dealing:</strong> ${totalDealing} (Mapped: <strong>${mappedCount}</strong> / Unmapped: <strong>${unmappedCount}</strong>)</span>
-        <span><strong>Execution:</strong> ${executedCount} (Pending: <strong>${pendingExecCount}</strong>)</span>
-        <span><strong>Confirmation:</strong> ${completedCount} (Debt: <strong>${pendingConfCount}</strong>)</span>
-      `;
+
+    if (/total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw)) {
+      el.textContent = String(totalDealing);
     }
-  }
+  });
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -329,6 +315,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
