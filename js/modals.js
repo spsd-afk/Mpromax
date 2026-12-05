@@ -1,5 +1,121 @@
 ﻿let selectedOutletPhotos = [];
 
+function toggleGlobalSaveLock(locked, message = 'Menyimpan data outlet & mengunggah foto...') {
+  document.querySelectorAll('button, input, select, textarea').forEach(el => {
+    if (locked) {
+      if (!el.disabled) {
+        el.dataset.wasEnabled = '1';
+        el.disabled = true;
+      }
+    } else if (el.dataset.wasEnabled === '1') {
+      el.disabled = false;
+      delete el.dataset.wasEnabled;
+    }
+  });
+
+  let blocker = document.getElementById('globalSaveBlocker');
+  if (!blocker) {
+    blocker = document.createElement('div');
+    blocker.id = 'globalSaveBlocker';
+    blocker.className = 'fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-xs hidden items-center justify-center p-6';
+    blocker.innerHTML = `
+      <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl border border-slate-100 space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-rose-100 border-t-rose-600 animate-spin"></div>
+        <h4 class="text-sm font-extrabold text-slate-900">Mohon Tunggu Sebentar</h4>
+        <p id="globalSaveBlockerText" class="text-xs text-slate-500 leading-relaxed"></p>
+        <div class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-full">
+          Semua tombol dinonaktifkan sementara
+        </div>
+      </div>
+    `;
+    document.body.appendChild(blocker);
+  }
+
+  const txt = document.getElementById('globalSaveBlockerText');
+  if (txt) txt.textContent = message;
+
+  if (locked) {
+    blocker.classList.remove('hidden');
+    blocker.style.display = 'flex';
+  } else {
+    blocker.classList.add('hidden');
+    blocker.style.display = 'none';
+  }
+}
+
+function showOutletSuccessModal(info) {
+  let modal = document.getElementById('modalOutletSuccess');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalOutletSuccess';
+    modal.className = 'fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs hidden items-center justify-center p-4';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-emerald-100 animate-[fadeIn_0.2s_ease-out]">
+      <div class="bg-gradient-to-br from-emerald-500 to-teal-600 p-6 text-center text-white relative">
+        <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center ring-4 ring-white/30">
+          <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+          </svg>
+        </div>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">
+          Master Outlet Tersimpan
+        </span>
+        <h3 class="text-lg font-extrabold">Registrasi Berhasil!</h3>
+        <p class="text-xs text-emerald-50 mt-0.5">Data outlet & foto telah masuk ke sistem</p>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">ID Outlet Terdaftar</span>
+          <span class="text-xl font-black tracking-wide text-slate-900 font-mono mt-0.5 block">${info.outletId}</span>
+        </div>
+
+        <div class="space-y-2 text-slate-600 bg-white rounded-xl border border-slate-100 p-3">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400">Nama Toko</span>
+            <span class="font-bold text-slate-800 text-right">${info.namaOutlet}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400">Tipe</span>
+            <span class="font-semibold text-slate-700 text-right">${info.tipeOutlet}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400">Wilayah</span>
+            <span class="font-semibold text-slate-700 text-right">${info.kabKota}, ${info.provinsi}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-400">Lampiran</span>
+            <span class="font-semibold text-emerald-600 text-right">${info.photoCount} Foto Terunggah</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2 pt-1">
+          <button type="button" onclick="closeOutletSuccessModal(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-lg shadow-emerald-200">
+            Selesai & Lihat Daftar Outlet
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+}
+
+function closeOutletSuccessModal(switchToOutletTab = false) {
+  const modal = document.getElementById('modalOutletSuccess');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+  if (switchToOutletTab && typeof switchTab === 'function') {
+    switchTab('outlets');
+  }
+}
+
 function ensureOutletModalDom() {
   let modal = document.getElementById('modalOutlet');
   if (!modal) {
@@ -152,8 +268,6 @@ async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMet
   if (statusEl) statusEl.textContent = `GPS terkunci (±${accuracyMeters}m). Mendeteksi Provinsi & Alamat...`;
 
   let detected = false;
-
-  // 1. ArcGIS Reverse Geocoding (sangat akurat untuk Provinsi/Kab/Kec/Kel di Indonesia)
   try {
     const arcRes = await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&langCode=id&f=pjson`);
     if (arcRes.ok) {
@@ -176,7 +290,6 @@ async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMet
     }
   } catch (_) {}
 
-  // 2. Pelengkap Nominatim jika ada field yang masih kosong
   try {
     const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=id`);
     if (nomRes.ok) {
@@ -232,7 +345,6 @@ function captureOutletGps(forceOverwrite = true) {
   );
 }
 
-// Auto-compress gambar hingga ukuran biner <= 100 KB
 function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -243,7 +355,6 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
       img.onload = () => {
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
-
         let maxDim = 1280;
         let quality = 0.82;
         let dataUrl = '';
@@ -271,10 +382,8 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
           byteSize = Math.ceil((base64.length * 3) / 4);
 
           if (byteSize <= maxBytes) break;
-
-          if (quality > 0.45) {
-            quality -= 0.12;
-          } else {
+          if (quality > 0.45) quality -= 0.12;
+          else {
             maxDim = Math.round(maxDim * 0.78);
             quality = 0.65;
           }
@@ -308,10 +417,6 @@ async function handleAddOutletPhotos(inputEl) {
   }
 
   const toProcess = files.slice(0, remaining);
-  if (files.length > remaining) {
-    alert(`Hanya ${remaining} foto pertama yang ditambahkan (batas maksimal 10 foto).`);
-  }
-
   const statusEl = document.getElementById('photoCompressStatus');
   if (statusEl) {
     statusEl.classList.remove('hidden');
@@ -358,51 +463,56 @@ async function handleCreateOutlet(e) {
     return;
   }
 
-  const btn = document.getElementById('btnSubmitOutlet');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Menyimpan...';
-  }
+  const payload = {
+    namaOutlet: document.getElementById('outNama').value.trim().toUpperCase(),
+    tipeOutlet: document.getElementById('outTipe').value,
+    provinsi: document.getElementById('outProvinsi').value.trim().toUpperCase(),
+    kabKota: document.getElementById('outKabKota').value.trim().toUpperCase(),
+    kecamatan: document.getElementById('outKecamatan').value.trim().toUpperCase(),
+    kelurahan: document.getElementById('outKelurahan').value.trim().toUpperCase(),
+    alamatLengkap: document.getElementById('outAlamat').value.trim(),
+    picName: document.getElementById('outPicName').value.trim(),
+    contactPerson: document.getElementById('outContact').value.trim(),
+    latitude: document.getElementById('outLat').value.trim(),
+    longitude: document.getElementById('outLng').value.trim(),
+    photos: selectedOutletPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
+      fileName, mimeType, base64, dataUrl
+    }))
+  };
+
+  const photoCount = selectedOutletPhotos.length;
+  toggleGlobalSaveLock(true, `Mengunggah ${photoCount} foto & menyimpan ${payload.namaOutlet}...`);
 
   try {
-    const payload = {
-      namaOutlet: document.getElementById('outNama').value.trim(),
-      tipeOutlet: document.getElementById('outTipe').value,
-      provinsi: document.getElementById('outProvinsi').value.trim(),
-      kabKota: document.getElementById('outKabKota').value.trim(),
-      kecamatan: document.getElementById('outKecamatan').value.trim(),
-      kelurahan: document.getElementById('outKelurahan').value.trim(),
-      alamatLengkap: document.getElementById('outAlamat').value.trim(),
-      picName: document.getElementById('outPicName').value.trim(),
-      contactPerson: document.getElementById('outContact').value.trim(),
-      latitude: document.getElementById('outLat').value.trim(),
-      longitude: document.getElementById('outLng').value.trim(),
-      photos: selectedOutletPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
-        fileName, mimeType, base64, dataUrl
-      }))
-    };
-
-    const res = await callGasApi('createOutlet', { user: appState.sessionUser, ...payload });
+    const res = await callGasApi('createOutlet', {
+      user: appState.sessionUser,
+      ...payload
+    });
 
     const newId = res.outletId || res.data?.outletId || 'BARU';
     e.target.reset();
     selectedOutletPhotos = [];
     renderOutletPhotoPreviews();
     closeOutletModal();
-    if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
-    else if (typeof loadDashboardData === 'function') loadDashboardData();
-    alert(`Outlet berhasil didaftarkan! ID: ${newId}`);
+
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    else if (typeof loadDashboardData === 'function') await loadDashboardData();
+
+    toggleGlobalSaveLock(false);
+    showOutletSuccessModal({
+      outletId: newId,
+      namaOutlet: payload.namaOutlet,
+      tipeOutlet: payload.tipeOutlet,
+      provinsi: payload.provinsi,
+      kabKota: payload.kabKota,
+      photoCount: photoCount
+    });
   } catch (err) {
+    toggleGlobalSaveLock(false);
     alert(err.message || 'Gagal menyimpan data outlet.');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Simpan Outlet';
-    }
   }
 }
 
 function openActionModal(trxId, status) {
   alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
-
