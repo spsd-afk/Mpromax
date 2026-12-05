@@ -6,30 +6,116 @@
     logSheet = ss.insertSheet('Log_Execution_Confirm');
   }
   if (logSheet.getLastRow() === 0) {
-    logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    logSheet.appendRow([
+      'Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status',
+      'Metode_GPS', 'Ringkasan_Item', 'Catatan_Vendor', 'Foto_Execution_URL', 'Timestamp'
+    ]);
   }
   return logSheet;
 }
 
-function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls) {
+function buildRingkasanItemText_(ss, docNo) {
+  try {
+    const detSheet = ss.getSheets().find(s => s.getName().trim().toUpperCase() === 'DETAIL_ITEM_SPSD');
+    if (!detSheet || detSheet.getLastRow() < 2) return '';
+    const dVals = detSheet.getDataRange().getValues();
+    const dHdr = dVals[0].map(h => String(h || '').trim());
+    const docIdx = dHdr.indexOf('DOCNO') >= 0 ? dHdr.indexOf('DOCNO') : 1;
+    const namaIdx = dHdr.indexOf('Nama_Item') >= 0 ? dHdr.indexOf('Nama_Item') : 4;
+    const satIdx = dHdr.indexOf('Satuan') >= 0 ? dHdr.indexOf('Satuan') : 7;
+    const ordIdx = dHdr.indexOf('Qty_Order') >= 0 ? dHdr.indexOf('Qty_Order') : 8;
+    const pasIdx = dHdr.indexOf('Qty_Terpasang') >= 0 ? dHdr.indexOf('Qty_Terpasang') : 9;
+    const confIdx = dHdr.indexOf('Qty_Konfirmasi');
+
+    const parts = [];
+    for (let r = 1; r < dVals.length; r++) {
+      if (String(dVals[r][docIdx] || '').trim() !== String(docNo || '').trim()) continue;
+      const nama = String(dVals[r][namaIdx] || '').trim();
+      const sat = String(dVals[r][satIdx] || 'PCS').trim().toUpperCase();
+      const qOrd = Number(dVals[r][ordIdx] || 0);
+      const qAct = (confIdx >= 0 && dVals[r][confIdx] !== '') ? Number(dVals[r][confIdx]) : Number(dVals[r][pasIdx] || qOrd);
+      if (sat === 'RUPIAH' || nama.toUpperCase().includes('FRESH MONEY')) {
+        parts.push(nama + ': Rp ' + qAct.toLocaleString('id-ID'));
+      } else {
+        parts.push(nama + ' (' + qAct + '/' + qOrd + ' ' + sat + ')');
+      }
+    }
+    return parts.join('; ');
+  } catch (_) {
+    return '';
+  }
+}
+
+function searchDrivePhotosForLog_(aktivitas, actorId, docNo) {
+  try {
+    const found = [];
+    const akt = String(aktivitas || 'EXECUTION').trim().toUpperCase();
+    const cleanActor = String(actorId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    let datePart = '';
+    const mDate = String(docNo || '').match(/-(\d{4})(\d{2})(\d{2})-/);
+    if (mDate) datePart = mDate[3] + mDate[2] + mDate[1];
+
+    const prefix = cleanActor ? (akt + '_' + cleanActor + '_') : (akt + '_');
+    const files = DriveApp.searchFiles("title contains '" + prefix + "' and trashed = false");
+    while (files.hasNext()) {
+      const f = files.next();
+      const fname = String(f.getName() || '');
+      const mime = String(f.getMimeType() || '');
+      if (mime.indexOf('image/') === 0 && (!datePart || fname.indexOf(datePart) !== -1 || fname.indexOf(docNo) !== -1)) {
+        const u = 'https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w1200';
+        if (found.indexOf(u) === -1) found.push(u);
+      }
+    }
+    return found;
+  } catch (_) {
+    return [];
+  }
+}
+
+function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls, extraMeta) {
   const ss = (typeof getDB_ === 'function') ? getDB_() : (trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet());
   const logSheet = getOrCreateLogExecSheet_(ss);
-  if (!logSheet) throw new Error('Gagal mengakses atau membuat sheet Log_Execution_Confirm');
+  if (!logSheet) throw new Error('Gagal mengakses sheet Log_Execution_Confirm');
 
-  const urlsStr = Array.isArray(photoUrls)
-    ? photoUrls.map(normalizeDriveThumbUrl_).filter(Boolean).join(', ')
-    : normalizeDriveThumbUrl_(photoUrls);
+  const meta = extraMeta || {};
+  const lastCol = Math.max(1, logSheet.getLastColumn());
+  const headers = logSheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+
+  const normUrls = Array.isArray(photoUrls)
+    ? photoUrls.map(normalizeDriveThumbUrl_).filter(Boolean)
+    : String(photoUrls || '').split(/[\s,;|]+/).map(normalizeDriveThumbUrl_).filter(Boolean);
+  const urlsStr = normUrls.join(', ');
+
+  const ringkasan = String(meta.ringkasanItem || '').trim() || buildRingkasanItemText_(ss, docNo);
+  const catatan = String(meta.catatan || '').trim();
+  const gpsText = String(meta.metodeGps || '').trim() || 'GPS Browser Terverifikasi';
   const nextSeq = Math.max(1, logSheet.getLastRow());
-  logSheet.appendRow([
-    String(docNo || '').trim() + '-L' + nextSeq,
-    String(docNo || '').trim(),
-    String(outletId || '').trim(),
-    String(actorId || '').trim(),
-    String(aktivitas || '').trim().toUpperCase(),
-    String(statusLabel || '').trim(),
-    urlsStr,
-    new Date()
-  ]);
+  const logId = String(docNo || '').trim() + '-L' + nextSeq;
+
+  const rowValues = headers.map(h => {
+    const hl = h.toLowerCase().replace(/\s+/g, '_');
+    if (hl === 'log_id' || hl === 'id_log') return logId;
+    if (hl === 'docno' || hl === 'no_dokumen' || hl === 'no_spsd') return String(docNo || '').trim();
+    if (hl === 'outlet_id' || hl === 'kode_outlet') return String(outletId || '').trim();
+    if (hl === 'vendor_id' || hl === 'actor_id' || hl === 'user_id' || hl === 'pelaksana') return String(actorId || '').trim();
+    if (hl === 'aktivitas' || hl === 'activity' || hl === 'tahap') return String(aktivitas || '').trim().toUpperCase();
+    if (hl === 'status' || hl === 'status_alur') return String(statusLabel || '').trim();
+    if (hl.includes('gps') || hl.includes('lokasi') || hl.includes('koordinat')) return gpsText;
+    if (hl.includes('ringkasan') || hl.includes('item') || hl.includes('material')) return ringkasan;
+    if (hl.includes('catatan') || hl.includes('note') || hl.includes('keterangan')) return catatan;
+    if (hl.includes('foto') || hl.includes('photo') || hl.includes('url') || hl.includes('link') || hl.includes('bukti')) {
+      const mNum = hl.match(/(\d+)$/);
+      if (mNum) {
+        const idxPhoto = Number(mNum[1]) - 1;
+        return normUrls[idxPhoto] || '';
+      }
+      return urlsStr;
+    }
+    if (hl.includes('time') || hl.includes('tanggal') || hl.includes('tgl') || hl === 'created_at') return new Date();
+    return '';
+  });
+
+  logSheet.appendRow(rowValues);
   SpreadsheetApp.flush();
 }
 
@@ -38,55 +124,92 @@ function syncExistingLogsIfEmpty_() {
     const ss = (typeof getDB_ === 'function') ? getDB_() : SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
     const logSheet = getOrCreateLogExecSheet_(ss);
-    if (!logSheet || logSheet.getLastRow() > 1) return;
-
     const trxSheet = ss.getSheets().find(s => s.getName().trim().toUpperCase() === 'TRANSAKSI_SPSD');
-    if (!trxSheet || trxSheet.getLastRow() < 2) return;
+    if (!logSheet || !trxSheet || trxSheet.getLastRow() < 2) return;
 
-    const vals = trxSheet.getDataRange().getValues();
-    const hdr = vals[0].map(h => String(h || '').trim());
-    const docIdx = hdr.indexOf('DOCNO');
-    const outIdx = hdr.indexOf('Outlet_ID');
-    const venIdx = hdr.indexOf('Vendor_ID');
-    const stIdx  = hdr.indexOf('Status_Alur');
-    const fExecIdx = hdr.findIndex(h => h.toLowerCase().includes('exec') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
-    const fConfIdx = hdr.findIndex(h => h.toLowerCase().includes('confirm') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
+    const tVals = trxSheet.getDataRange().getValues();
+    const tHdr = tVals[0].map(h => String(h || '').trim());
+    const docIdx = tHdr.indexOf('DOCNO');
+    const outIdx = tHdr.indexOf('Outlet_ID');
+    const venIdx = tHdr.indexOf('Vendor_ID');
+    const stIdx  = tHdr.indexOf('Status_Alur');
+    const noteIdx = tHdr.findIndex(h => h.toLowerCase().includes('note') || h.toLowerCase().includes('catatan'));
+    const fExecIdx = tHdr.findIndex(h => h.toLowerCase().includes('exec') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
+    const fConfIdx = tHdr.findIndex(h => h.toLowerCase().includes('confirm') && (h.toLowerCase().includes('foto') || h.toLowerCase().includes('url')));
 
-    for (let r = 1; r < vals.length; r++) {
-      const docNo = docIdx >= 0 ? String(vals[r][docIdx] || '').trim() : '';
-      const st = stIdx >= 0 ? String(vals[r][stIdx] || '').trim().toUpperCase() : '';
-      if (!docNo) continue;
-      const outId = outIdx >= 0 ? String(vals[r][outIdx] || '').trim() : '';
-      const venId = venIdx >= 0 ? String(vals[r][venIdx] || '').trim() : '';
-      const execUrl = fExecIdx >= 0 ? String(vals[r][fExecIdx] || '').trim() : '';
-      const confUrl = fConfIdx >= 0 ? String(vals[r][fConfIdx] || '').trim() : '';
+    const trxMap = {};
+    for (let r = 1; r < tVals.length; r++) {
+      const d = docIdx >= 0 ? String(tVals[r][docIdx] || '').trim() : '';
+      if (!d) continue;
+      trxMap[d] = {
+        docNo: d,
+        outId: outIdx >= 0 ? String(tVals[r][outIdx] || '').trim() : '',
+        venId: venIdx >= 0 ? String(tVals[r][venIdx] || '').trim() : '',
+        status: stIdx >= 0 ? String(tVals[r][stIdx] || '').trim().toUpperCase() : '',
+        note: noteIdx >= 0 ? String(tVals[r][noteIdx] || '').trim() : '',
+        execUrl: fExecIdx >= 0 ? String(tVals[r][fExecIdx] || '').trim() : '',
+        confUrl: fConfIdx >= 0 ? String(tVals[r][fConfIdx] || '').trim() : ''
+      };
+    }
 
-      if (st === 'MENUNGGU KONFIRMASI' || st === 'COMPLETED' || execUrl) {
-        logSheet.appendRow([
-          docNo + '-L' + logSheet.getLastRow(),
-          docNo,
-          outId,
-          venId,
-          'EXECUTION',
-          'MENUNGGU KONFIRMASI',
-          execUrl,
-          new Date()
-        ]);
+    // Jika log masih kosong, isi dari Transaksi_SPSD + Google Drive
+    if (logSheet.getLastRow() <= 1) {
+      Object.keys(trxMap).forEach(d => {
+        const info = trxMap[d];
+        if (info.status === 'MENUNGGU KONFIRMASI' || info.status === 'COMPLETED' || info.execUrl) {
+          const urls = info.execUrl ? info.execUrl.split(/[\s,;|]+/) : searchDrivePhotosForLog_('EXECUTION', info.venId, d);
+          appendExecutionConfirmLog_(trxSheet, d, info.outId, info.venId, 'EXECUTION', 'MENUNGGU KONFIRMASI', urls, {
+            catatan: info.note
+          });
+        }
+        if (info.status === 'COMPLETED' || info.confUrl) {
+          const cUrls = info.confUrl ? info.confUrl.split(/[\s,;|]+/) : searchDrivePhotosForLog_('CONFIRMATION', '', d);
+          appendExecutionConfirmLog_(trxSheet, d, info.outId, info.venId, 'CONFIRMATION', 'COMPLETED', cUrls, {
+            catatan: info.note
+          });
+        }
+      });
+      return;
+    }
+
+    // Lengkapi baris log yang kolom Ringkasan_Item / Catatan_Vendor / Foto-nya masih kosong
+    const lRange = logSheet.getDataRange();
+    const lVals = lRange.getValues();
+    const lHdr = lVals[0].map(h => String(h || '').trim());
+    const lDocIdx = lHdr.findIndex(h => h.toLowerCase() === 'docno');
+    const lAktIdx = lHdr.findIndex(h => h.toLowerCase().includes('aktivitas'));
+    const lVenIdx = lHdr.findIndex(h => h.toLowerCase().includes('vendor') || h.toLowerCase().includes('actor'));
+    const lItemIdx = lHdr.findIndex(h => h.toLowerCase().includes('ringkasan') || h.toLowerCase().includes('item'));
+    const lCatIdx = lHdr.findIndex(h => h.toLowerCase().includes('catatan') || h.toLowerCase().includes('note'));
+    const lFotoIdx = lHdr.findIndex(h => h.toLowerCase().includes('foto') || h.toLowerCase().includes('url') || h.toLowerCase().includes('link'));
+
+    let dirty = false;
+    for (let r = 1; r < lVals.length; r++) {
+      const d = lDocIdx >= 0 ? String(lVals[r][lDocIdx] || '').trim() : '';
+      if (!d || !trxMap[d]) continue;
+      const akt = lAktIdx >= 0 ? String(lVals[r][lAktIdx] || 'EXECUTION').trim().toUpperCase() : 'EXECUTION';
+      const actor = lVenIdx >= 0 ? String(lVals[r][lVenIdx] || trxMap[d].venId).trim() : trxMap[d].venId;
+
+      if (lItemIdx >= 0 && !String(lVals[r][lItemIdx] || '').trim()) {
+        const ringkasan = buildRingkasanItemText_(ss, d);
+        if (ringkasan) { lVals[r][lItemIdx] = ringkasan; dirty = true; }
       }
-      if (st === 'COMPLETED' || confUrl) {
-        logSheet.appendRow([
-          docNo + '-L' + logSheet.getLastRow(),
-          docNo,
-          outId,
-          venId,
-          'CONFIRMATION',
-          'COMPLETED',
-          confUrl,
-          new Date()
-        ]);
+      if (lCatIdx >= 0 && !String(lVals[r][lCatIdx] || '').trim() && trxMap[d].note) {
+        lVals[r][lCatIdx] = trxMap[d].note;
+        dirty = true;
+      }
+      if (lFotoIdx >= 0 && !String(lVals[r][lFotoIdx] || '').trim()) {
+        let urls = akt.includes('CONFIRM')
+          ? (trxMap[d].confUrl ? trxMap[d].confUrl.split(/[\s,;|]+/) : searchDrivePhotosForLog_('CONFIRMATION', actor, d))
+          : (trxMap[d].execUrl ? trxMap[d].execUrl.split(/[\s,;|]+/) : searchDrivePhotosForLog_('EXECUTION', actor, d));
+        const joined = urls.map(normalizeDriveThumbUrl_).filter(Boolean).join(', ');
+        if (joined) { lVals[r][lFotoIdx] = joined; dirty = true; }
       }
     }
-    SpreadsheetApp.flush();
+    if (dirty) {
+      lRange.setValues(lVals);
+      SpreadsheetApp.flush();
+    }
   } catch (e) {
     Logger.log('syncExistingLogsIfEmpty_ error: ' + e);
   }
@@ -680,7 +803,13 @@ function submitVendorExecution(sessionUser, payload) {
   } catch (_) {}
   const _outCode = String((payload && (payload.outletId || payload.Outlet_ID)) || (data[rowFound - 1][headers.indexOf('Outlet_ID')] || '')).trim();
   const _venId   = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
-  appendExecutionConfirmLog_(trxSheet, docNo, _outCode, _venId, 'EXECUTION', 'MENUNGGU KONFIRMASI', photoUrls);
+  const _gpsExec = (payload && payload.lat && payload.lng) ? ('GPS: ' + Number(payload.lat).toFixed(6) + ', ' + Number(payload.lng).toFixed(6)) : 'GPS Browser Terverifikasi';
+  const _ringkasanExec = realisasi.map(x => (x.namaItem || x.lineId || 'Item') + ': ' + (x.qtyPasang || 0)).join('; ');
+  appendExecutionConfirmLog_(trxSheet, docNo, _outCode, _venId, 'EXECUTION', 'MENUNGGU KONFIRMASI', photoUrls, {
+    metodeGps: _gpsExec,
+    ringkasanItem: _ringkasanExec,
+    catatan: String((payload && payload.catatanVendor) || '').trim()
+  });
 
   // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
   const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
@@ -794,7 +923,12 @@ function confirmExecutionInternal(sessionUser, payload) {
   const outCode = outIdx >= 0 ? String(data[rowFound - 1][outIdx] || '').trim() : '';
   const actorId = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
   const statusDesc = nextStatus + (payload.note ? ' - ' + String(payload.note).trim() : '');
-  appendExecutionConfirmLog_(trxSheet, docNo, outCode, actorId, 'CONFIRMATION', statusDesc, confPhotoUrls);
+  const _ringkasanConf = confirmedItems.map(x => (x.namaItem || x.lineId || 'Item') + ': ' + (x.qtyConfirm ?? 0)).join('; ');
+  appendExecutionConfirmLog_(trxSheet, docNo, outCode, actorId, 'CONFIRMATION', nextStatus, confPhotoUrls, {
+    metodeGps: 'Verifikasi Lapangan FPS',
+    ringkasanItem: _ringkasanConf,
+    catatan: String(payload.note || '').trim()
+  });
 
   return { success: true, docNo: docNo, status: nextStatus, photoUrls: confPhotoUrls };
 }
@@ -961,6 +1095,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 

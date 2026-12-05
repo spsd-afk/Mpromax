@@ -745,7 +745,20 @@ function captureOutletGps(forceOverwrite = true) {
   );
 }
 
-function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
+function buildDriveStandardPhotoName_(aktivitas, seqNum) {
+  const akt = String(aktivitas || 'PHOTO').trim().toUpperCase();
+  const rawUser = (typeof appState !== 'undefined' && appState.sessionUser)
+    ? (appState.sessionUser.userId || appState.sessionUser.id || appState.sessionUser.name || 'USER')
+    : 'USER';
+  const cleanId = String(rawUser).replace(/[^a-zA-Z0-9_-]/g, '') || 'USER';
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  return `${akt}_${cleanId}_${dd}${mm}${yyyy}_${seqNum || 1}.jpg`;
+}
+
+function compressImageUnder100KB(file, maxBytes = 100 * 1024, meta = {}) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -760,6 +773,12 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
         let dataUrl = '';
         let byteSize = Infinity;
 
+        const aktLabel = String(meta.aktivitas || 'DOKUMENTASI').trim().toUpperCase();
+        const driveFileName = meta.driveFileName || buildDriveStandardPhotoName_(aktLabel, meta.seq || 1);
+        const now = new Date();
+        const tsStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+          ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+
         for (let attempt = 0; attempt < 12; attempt++) {
           let w = img.width;
           let h = img.height;
@@ -772,6 +791,23 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
           ctx.clearRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
 
+          // Auto-Timestamp & Keterangan Aktivitas (format nama file Drive)
+          const bannerH = Math.max(38, Math.round(h * 0.075));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(0, h - bannerH, w, bannerH);
+
+          const fontSizeMain = Math.max(11, Math.round(bannerH * 0.34));
+          const fontSizeSub  = Math.max(10, Math.round(bannerH * 0.28));
+          const padX = Math.max(10, Math.round(w * 0.018));
+
+          ctx.fillStyle = '#facc15';
+          ctx.font = `bold ${fontSizeMain}px monospace, sans-serif`;
+          ctx.fillText(`${aktLabel} • ${driveFileName}`, padX, h - bannerH + fontSizeMain + 4);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `${fontSizeSub}px sans-serif`;
+          ctx.fillText(`Waktu: ${tsStr}`, padX, h - Math.max(6, Math.round(bannerH * 0.16)));
+
           dataUrl = canvas.toDataURL('image/jpeg', quality);
           const base64 = dataUrl.split(',')[1] || '';
           byteSize = Math.ceil((base64.length * 3) / 4);
@@ -782,9 +818,8 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
         }
 
         const base64Final = dataUrl.split(',')[1];
-        const cleanName = (file.name || 'camera_capture.jpg').replace(/\.[^.]+$/, '') + '.jpg';
         resolve({
-          fileName: cleanName,
+          fileName: driveFileName,
           mimeType: 'image/jpeg',
           base64: base64Final,
           dataUrl: dataUrl,
@@ -796,7 +831,6 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
     reader.readAsDataURL(file);
   });
 }
-
 function validateRealTimeCameraFile(file) {
   if (!file) return false;
   const ageMs = Math.abs(Date.now() - (file.lastModified || Date.now()));
@@ -1264,6 +1298,8 @@ function renderDealingItemRows() {
     return;
   }
 
+  const satuanOptions = ['PCS', 'KARTON', 'DUS', 'GALON', 'BOX', 'PACK', 'BOTOL', 'UNIT', 'SET', 'LAINNYA'];
+
   box.innerHTML = dealingItemRows.map((it, idx) => {
     const isMat = it.kategori === 'Material Branding';
     const namaUpper = String(it.namaItem || '').toUpperCase();
@@ -1275,11 +1311,20 @@ function renderDealingItemRows() {
       it.dimensiL = '-';
       it.dimensiW = '-';
       it.dimensiH = '-';
+      if (!it._freshInitialized) {
+        it._freshInitialized = true;
+        if (String(it.qty) === '1' || it.qty === 1) it.qty = '';
+      }
     } else if (!isMat) {
+      it._freshInitialized = false;
       it.dimensiL = '-';
       it.dimensiW = '-';
       it.dimensiH = '-';
       if (!it.satuan || satUpper === 'RUPIAH') it.satuan = 'PCS';
+      if (it.qty === '' || it.qty === undefined || it.qty === null) it.qty = 1;
+    } else {
+      it._freshInitialized = false;
+      if (it.qty === '' || it.qty === undefined || it.qty === null) it.qty = 1;
     }
 
     const nominalVal = Number(it.qty) || 0;
@@ -1295,22 +1340,27 @@ function renderDealingItemRows() {
           </div>
           <div class="relative">
             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-emerald-700">Rp</span>
-            <input type="number" min="1" step="1000" value="${it.qty || ''}"
+            <input type="number" min="1" step="1" value="${it.qty === 0 ? '' : (it.qty || '')}"
               oninput="updateDealingItemField(${idx}, 'qty', this.value); const p=document.getElementById('freshNominalPreview_${idx}'); if(p) p.textContent='Rp '+(Number(this.value)||0).toLocaleString('id-ID');"
-              placeholder="Masukkan nominal rupiah (contoh: 1500000)"
+              placeholder="Ketik nominal rupiah (contoh: 20000000)"
               class="w-full pl-9 pr-3 py-2 rounded-lg border border-emerald-300 bg-white text-right text-xs font-extrabold text-emerald-950 focus:outline-none focus:border-emerald-600">
           </div>
         </div>`;
     } else if (!isMat) {
+      const currentSat = String(it.satuan || 'PCS').toUpperCase();
+      const optsList = satuanOptions.includes(currentSat) ? satuanOptions : [currentSat, ...satuanOptions];
+      const selectOptsHtml = optsList.map(opt => `<option value="${opt}" ${opt === currentSat ? 'selected' : ''}>${opt}</option>`).join('');
       fieldsHtml = `
         <div class="grid grid-cols-2 gap-2">
           <div>
             <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Satuan Barang</span>
-            <input type="text" value="${it.satuan || 'PCS'}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="PCS / UNIT" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] uppercase font-semibold bg-slate-50">
+            <select onchange="updateDealingItemField(${idx}, 'satuan', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] uppercase font-bold bg-slate-50 text-slate-800 focus:outline-none focus:border-blue-500">
+              ${selectOptsHtml}
+            </select>
           </div>
           <div>
             <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Jumlah (Qty)</span>
-            <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-right">
+            <input type="number" min="1" step="1" value="${it.qty || ''}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-right">
           </div>
         </div>`;
     } else {
@@ -1320,7 +1370,7 @@ function renderDealingItemRows() {
           <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
           <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
           <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] uppercase font-semibold bg-slate-50">
-          <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+          <input type="number" min="1" step="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
         </div>`;
     }
 
@@ -1442,11 +1492,12 @@ async function handleSubmitSpsd(e) {
       dimensiW: isMat ? (it.dimensiW || '-') : '-',
       dimensiH: isMat ? (it.dimensiH || '-') : '-',
       satuan: isFresh ? 'RUPIAH' : (it.satuan || 'PCS').toUpperCase(),
-      qty: Number(it.qty) || 1
+      qty: Number(it.qty) || 0
     };
   });
 
   if (!cleanItems.length) return alert('Harap pilih minimal 1 item Material Branding atau Kompensasi.');
+  if (cleanItems.some(x => !x.qty || x.qty <= 0)) return alert('Harap isi jumlah / nominal kompensasi yang valid (lebih dari 0).');
   if (!selectedDealingPhotos.length) return alert('Harap ambil minimal 1 foto bukti dealing.');
 
   const payload = {
@@ -1588,7 +1639,7 @@ function printSpsdDocument(docNo) {
         .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #f8fafc; }
         table { width: 100%; border-collapse: collapse; margin-top: 8px; }
         th { background: #1e293b; color: #fff; border: 1px solid #1e293b; padding: 7px; text-align: left; font-size: 11px; }
-        .sign-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; text-align: center; }
+        .sign-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; margin-top: 36px; text-align: center; }
         .sign-box { border-top: 1px solid #475569; padding-top: 6px; margin-top: 56px; font-weight: bold; }
         @media print { .no-print { display: none; } }
       </style>
@@ -1654,9 +1705,14 @@ function printSpsdDocument(docNo) {
       })()}
 
       <div class="sign-grid">
-        <div><div>Diajukan Oleh (ASPS),</div><div class="sign-box">${trx.ASPS_ID || 'ASPS'}</div></div>
-        <div><div>Pemilik / PIC Outlet,</div><div class="sign-box">${outlet.PIC_Name || 'Pemilik Outlet'}</div></div>
-        <div><div>Diterima Oleh (Vendor),</div><div class="sign-box">${vendorLabel}</div></div>
+        <div>
+          <div style="font-size:11px;color:#475569;">Diajukan Oleh,</div>
+          <div class="sign-box">AFPS</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#475569;">Diterima Oleh,</div>
+          <div class="sign-box">Vendor (${vendorLabel})</div>
+        </div>
       </div>
     </body>
     </html>
@@ -2433,5 +2489,6 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
