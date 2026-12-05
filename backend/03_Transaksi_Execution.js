@@ -1,4 +1,42 @@
-﻿/**
+﻿function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls) {
+  try {
+    const ss = trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return;
+    const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
+    let logSheet = ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm');
+    if (!logSheet) {
+      logSheet = ss.insertSheet('Log_Execution_Confirm');
+      logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    }
+    const urlsStr = Array.isArray(photoUrls) ? photoUrls.filter(Boolean).join(', ') : String(photoUrls || '').trim();
+    const nextSeq = Math.max(1, logSheet.getLastRow());
+    logSheet.appendRow([
+      String(docNo || '').trim() + '-L' + nextSeq,
+      String(docNo || '').trim(),
+      String(outletId || '').trim(),
+      String(actorId || '').trim(),
+      String(aktivitas || '').trim().toUpperCase(),
+      String(statusLabel || '').trim(),
+      urlsStr,
+      new Date()
+    ]);
+    SpreadsheetApp.flush();
+  } catch (errLog) {
+    Logger.log('appendExecutionConfirmLog_ error: ' + errLog);
+  }
+}
+
+function normalizeDriveThumbUrl_(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const mId = s.match(/[?&]id=([a-zA-Z0-9_-]+)/) || s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (mId && mId[1]) {
+    return 'https://drive.google.com/thumbnail?id=' + mId[1] + '&sz=w1200';
+  }
+  return s;
+}
+
+/**
  * 03_Transaksi_Execution.gs
  * Alur Transaksi SPSD (ASPS pilih Vendor), Mapping AP Admin RFPM, Vendor Execution & Internal Confirmation
  */
@@ -569,29 +607,19 @@ function submitVendorExecution(sessionUser, payload) {
   if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
 
   const photoUrls = saveActivityPhotos_('EXECUTION', sessionUser.userId, payload.photos || []);
-  // Catat riwayat eksekusi & URL foto ke Log_Execution_Confirm
+    // Simpan URL foto ke Transaksi_SPSD & catat ke Log_Execution_Confirm
   try {
-    const _ss = SpreadsheetApp.getActiveSpreadsheet();
-    const _logSheetName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
-    let _logSheet = _ss.getSheetByName(_logSheetName) || _ss.getSheetByName('Log_Execution_Confirm');
-    if (!_logSheet) {
-      _logSheet = _ss.insertSheet('Log_Execution_Confirm');
-      _logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    let fExecIdx = headers.indexOf('Foto_Execution_URL');
+    if (fExecIdx === -1) {
+      fExecIdx = headers.length;
+      trxSheet.getRange(1, fExecIdx + 1).setValue('Foto_Execution_URL');
     }
-    const _outCode = String((payload && (payload.outletId || payload.Outlet_ID)) || (data[rowFound - 1][headers.indexOf('Outlet_ID')] || '')).trim();
-    const _venId   = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
     const _urlsStr = Array.isArray(photoUrls) ? photoUrls.join(', ') : String(photoUrls || '');
-    _logSheet.appendRow([
-      docNo + '-L' + _logSheet.getLastRow(),
-      docNo,
-      _outCode,
-      _venId,
-      'EXECUTION',
-      'MENUNGGU KONFIRMASI',
-      _urlsStr,
-      new Date()
-    ]);
-  } catch (_eLog) {}
+    if (_urlsStr) trxSheet.getRange(rowFound, fExecIdx + 1).setValue(_urlsStr);
+  } catch (_) {}
+  const _outCode = String((payload && (payload.outletId || payload.Outlet_ID)) || (data[rowFound - 1][headers.indexOf('Outlet_ID')] || '')).trim();
+  const _venId   = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
+  appendExecutionConfirmLog_(trxSheet, docNo, _outCode, _venId, 'EXECUTION', 'MENUNGGU KONFIRMASI', photoUrls);
 
   // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
   const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
@@ -651,6 +679,18 @@ function confirmExecutionInternal(sessionUser, payload) {
     ? saveActivityPhotos_('CONFIRMATION', sessionUser.userId, payload.photos)
     : [];
 
+  // Simpan juga URL foto konfirmasi ke kolom Foto_Confirmation_URL di Transaksi_SPSD
+  if (confPhotoUrls.length > 0) {
+    let fConfIdx = headers.indexOf('Foto_Confirmation_URL');
+    if (fConfIdx === -1) {
+      fConfIdx = headers.length;
+      trxSheet.getRange(1, fConfIdx + 1).setValue('Foto_Confirmation_URL');
+    }
+    const prevVal = String(trxSheet.getRange(rowFound, fConfIdx + 1).getValue() || '').trim();
+    const mergedUrls = prevVal ? (prevVal + ', ' + confPhotoUrls.join(', ')) : confPhotoUrls.join(', ');
+    trxSheet.getRange(rowFound, fConfIdx + 1).setValue(mergedUrls);
+  }
+
   // Perbarui realisasi aktual berdasarkan hasil verifikasi lapangan FPS di Detail_Item_SPSD
   const confirmedItems = Array.isArray(payload.confirmedItems) ? payload.confirmedItems : [];
   if (payload.approved && confirmedItems.length > 0) {
@@ -670,10 +710,12 @@ function confirmExecutionInternal(sessionUser, payload) {
         detSheet.getRange(1, confColIdx + 1).setValue('Qty_Konfirmasi');
       }
 
+      let docRowCounter = 0;
       for (let r = 1; r < dVals.length; r++) {
         if (String(dVals[r][docColIdx]).trim() !== docNo) continue;
         const lId = String(dVals[r][lineIdx]).trim();
-        const match = confirmedItems.find(x => String(x.lineId || '').trim() === lId) || confirmedItems[r - 1];
+        const match = confirmedItems.find(x => String(x.lineId || '').trim() === lId) || confirmedItems[docRowCounter];
+        docRowCounter++;
         if (match && match.qtyConfirm !== undefined && match.qtyConfirm !== '') {
           const qOrder = Number(dVals[r][orderIdx] || 0);
           const qConf = Math.max(0, Number(match.qtyConfirm || 0));
@@ -688,91 +730,54 @@ function confirmExecutionInternal(sessionUser, payload) {
 
   trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
 
-  // Catat riwayat konfirmasi FPS & URL foto ke Log_Execution_Confirm
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
-    let logSheet = ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm');
-    if (!logSheet) {
-      logSheet = ss.insertSheet('Log_Execution_Confirm');
-      logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
-    }
-    const outCode = outIdx >= 0 ? String(data[rowFound - 1][outIdx] || '').trim() : '';
-    const actorId = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
-    logSheet.appendRow([
-      docNo + '-L' + logSheet.getLastRow(),
-      docNo,
-      outCode,
-      actorId,
-      'CONFIRMATION',
-      nextStatus + (payload.note ? ' (' + String(payload.note).trim() + ')' : ''),
-      Array.isArray(confPhotoUrls) ? confPhotoUrls.join(', ') : '',
-      new Date()
-    ]);
-  } catch (_) {}
+  const outCode = outIdx >= 0 ? String(data[rowFound - 1][outIdx] || '').trim() : '';
+  const actorId = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
+  const statusDesc = nextStatus + (payload.note ? ' - ' + String(payload.note).trim() : '');
+  appendExecutionConfirmLog_(trxSheet, docNo, outCode, actorId, 'CONFIRMATION', statusDesc, confPhotoUrls);
 
-  return { success: true, docNo: docNo, status: nextStatus };
+  return { success: true, docNo: docNo, status: nextStatus, photoUrls: confPhotoUrls };
 }
-
-
-
-
-/**
- * Fungsi baca foto khusus tahap EXECUTION dari sheet Log_Execution_Confirm (Read-Only)
- */
-
-/**
- * Baca foto khusus tahap EXECUTION dari Log_Execution_Confirm & kolom Foto_Execution_URL
- */
 function getVendorExecutionPhotos(user, data) {
-  try { backfillMissingExecutionLogs_(); } catch (_) {}
   const targetDoc = String((data && (data.docNo || data.DOCNO)) || (user && (user.docNo || user.DOCNO)) || '').trim().toUpperCase();
-  if (!targetDoc) return { success: true, photos: [], debug: 'no_docno' };
+  if (!targetDoc) return { success: true, photos: [], executionPhotos: [], confirmationPhotos: [], statusAlur: '' };
 
-  const urls = [];
-  const pushUrl = (val) => {
+  const execUrls = [];
+  const confUrls = [];
+  const pushExec = (val) => {
     String(val || '').split(/[\s,;|]+/).forEach(u => {
-      const s = u.trim();
-      if (s.indexOf('http') === 0 && urls.indexOf(s) === -1) urls.push(s);
+      const norm = normalizeDriveThumbUrl_(u);
+      if (norm.indexOf('http') === 0 && execUrls.indexOf(norm) === -1) execUrls.push(norm);
+    });
+  };
+  const pushConf = (val) => {
+    String(val || '').split(/[\s,;|]+/).forEach(u => {
+      const norm = normalizeDriveThumbUrl_(u);
+      if (norm.indexOf('http') === 0 && confUrls.indexOf(norm) === -1) confUrls.push(norm);
     });
   };
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const trxSheet = getSheet_(SHEETS.TRANSAKSI);
+  const ss = trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
+  let statusAlur = '';
+  let venId = '';
 
-  // 1. Baca langsung sheet Log_Execution_Confirm (atau sheet log eksekusi mana pun)
-  const logSheet = ss.getSheetByName('Log_Execution_Confirm') || (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC ? ss.getSheetByName(SHEETS.LOG_EXEC) : null);
-  if (logSheet && logSheet.getLastRow() > 1) {
-    const lVals = logSheet.getDataRange().getValues();
-    const lHdr = lVals[0].map(h => String(h || '').trim().toLowerCase());
-    for (let r = 1; r < lVals.length; r++) {
-      const rowStr = lVals[r].map(c => String(c || '').trim());
-      const matchDoc = rowStr.some(cell => {
-        const up = cell.toUpperCase();
-        return up === targetDoc || up.indexOf(targetDoc + '-L') === 0 || up.indexOf(targetDoc) !== -1;
-      });
-      if (matchDoc) {
-        rowStr.forEach((cell, cIdx) => {
-          const hName = lHdr[cIdx] || '';
-          if (cell.indexOf('http') !== -1 && !hName.includes('dealing')) {
-            pushUrl(cell);
-          }
-        });
-      }
-    }
-  }
-
-  // 2. Cek juga kolom foto eksekusi di sheet Transaksi_SPSD
-  const trxSheet = ss.getSheetByName('Transaksi_SPSD') || (typeof SHEETS !== 'undefined' && SHEETS.TRANSAKSI ? ss.getSheetByName(SHEETS.TRANSAKSI) : null);
+  // 1. Cek sheet Transaksi_SPSD untuk status & kolom foto langsung
   if (trxSheet && trxSheet.getLastRow() > 1) {
     const tVals = trxSheet.getDataRange().getValues();
     const tHdr = tVals[0].map(h => String(h || '').trim());
     const docIdx = Math.max(0, tHdr.findIndex(h => h.toUpperCase() === 'DOCNO'));
+    const stIdx = tHdr.findIndex(h => h === 'Status_Alur');
+    const vIdx = tHdr.findIndex(h => h === 'Vendor_ID');
     for (let r = 1; r < tVals.length; r++) {
       if (String(tVals[r][docIdx] || '').trim().toUpperCase() === targetDoc) {
+        if (stIdx >= 0) statusAlur = String(tVals[r][stIdx] || '').trim().toUpperCase();
+        if (vIdx >= 0) venId = String(tVals[r][vIdx] || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
         tHdr.forEach((h, cIdx) => {
           const hl = h.toLowerCase();
-          if ((hl.includes('exec') || hl.includes('pasang') || hl.includes('bukti')) && hl.includes('foto')) {
-            pushUrl(tVals[r][cIdx]);
+          if (hl.includes('confirm') && (hl.includes('foto') || hl.includes('url'))) {
+            pushConf(tVals[r][cIdx]);
+          } else if ((hl.includes('exec') || hl.includes('pasang') || hl.includes('bukti')) && (hl.includes('foto') || hl.includes('url')) && !hl.includes('dealing')) {
+            pushExec(tVals[r][cIdx]);
           }
         });
         break;
@@ -780,27 +785,40 @@ function getVendorExecutionPhotos(user, data) {
     }
   }
 
-    // 3. Cadangan: Cari file EXECUTION_<VendorID>_<DDMMYYYY> di Google Drive jika belum tercatat di sheet
-  if (urls.length === 0) {
-    try {
-      let venId = '';
-      let datePart = '';
-      const mDate = targetDoc.match(/-(\d{4})(\d{2})(\d{2})-/);
-      if (mDate) datePart = mDate[3] + mDate[2] + mDate[1]; // DDMMYYYY
-      const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const tSheet = ss.getSheetByName('Transaksi_SPSD');
-      if (tSheet && tSheet.getLastRow() > 1) {
-        const tv = tSheet.getDataRange().getValues();
-        const th = tv[0].map(h => String(h || '').trim());
-        const dCol = Math.max(0, th.indexOf('DOCNO'));
-        const vCol = th.indexOf('Vendor_ID');
-        for (let r = 1; r < tv.length; r++) {
-          if (String(tv[r][dCol] || '').trim().toUpperCase() === targetDoc && vCol >= 0) {
-            venId = String(tv[r][vCol] || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
-            break;
+  // 2. Baca sheet Log_Execution_Confirm & pisahkan berdasarkan kolom Aktivitas (EXECUTION vs CONFIRMATION)
+  const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
+  const logSheet = ss ? (ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm')) : null;
+  if (logSheet && logSheet.getLastRow() > 1) {
+    const lVals = logSheet.getDataRange().getValues();
+    const lHdr = lVals[0].map(h => String(h || '').trim().toLowerCase());
+    const aktIdx = lHdr.findIndex(h => h.includes('aktivitas'));
+    for (let r = 1; r < lVals.length; r++) {
+      const rowStr = lVals[r].map(c => String(c || '').trim());
+      const matchDoc = rowStr.some(cell => {
+        const up = cell.toUpperCase();
+        return up === targetDoc || up.indexOf(targetDoc + '-L') === 0 || up.indexOf(targetDoc) !== -1;
+      });
+      if (!matchDoc) continue;
+      const aktVal = aktIdx >= 0 ? String(lVals[r][aktIdx] || '').trim().toUpperCase() : '';
+      rowStr.forEach((cell, cIdx) => {
+        const hName = lHdr[cIdx] || '';
+        if (cell.indexOf('http') !== -1 && !hName.includes('dealing')) {
+          if (aktVal.includes('CONFIRM')) {
+            pushConf(cell);
+          } else {
+            pushExec(cell);
           }
         }
-      }
+      });
+    }
+  }
+
+  // 3. Cadangan Drive untuk EXECUTION jika belum tercatat
+  if (execUrls.length === 0) {
+    try {
+      let datePart = '';
+      const mDate = targetDoc.match(/-(\d{4})(\d{2})(\d{2})-/);
+      if (mDate) datePart = mDate[3] + mDate[2] + mDate[1];
       const prefix = venId ? ('EXECUTION_' + venId + '_') : 'EXECUTION_';
       const files = DriveApp.searchFiles("title contains '" + prefix + "' and trashed = false");
       while (files.hasNext()) {
@@ -808,21 +826,20 @@ function getVendorExecutionPhotos(user, data) {
         const fname = String(f.getName() || '');
         const mime = String(f.getMimeType() || '');
         if (mime.indexOf('image/') === 0 && (!datePart || fname.indexOf(datePart) !== -1 || fname.indexOf(targetDoc) !== -1)) {
-          const u = 'https://drive.google.com/uc?export=view&id=' + f.getId();
-          if (urls.indexOf(u) === -1) urls.push(u);
+          pushExec('https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w1200');
         }
       }
     } catch (_) {}
   }
-  return { success: true, photos: urls, docNo: targetDoc };
+
+  return {
+    success: true,
+    statusAlur: statusAlur,
+    photos: execUrls,
+    executionPhotos: execUrls,
+    confirmationPhotos: confUrls
+  };
 }
-
-
-
-
-/**
- * Sinkronkan transaksi yang sudah berstatus MENUNGGU KONFIRMASI / TEREKSEKUSI ke Log_Execution_Confirm
- */
 function backfillMissingExecutionLogs_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const trxSheet = ss.getSheetByName('Transaksi_SPSD') || (typeof SHEETS !== 'undefined' && SHEETS.TRANSAKSI ? ss.getSheetByName(SHEETS.TRANSAKSI) : null);
@@ -883,6 +900,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 
