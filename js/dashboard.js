@@ -155,20 +155,35 @@ function updateStats() {
   const trxList = Array.isArray(appState.dashboardCache?.transaksi) ? appState.dashboardCache.transaksi : [];
   const outletList = Array.isArray(appState.outletList) ? appState.outletList : [];
 
+  const bodyText = (document.body?.innerText || '').toUpperCase();
+  const hasVendorBadge = Array.from(document.querySelectorAll('span, div, p, small')).some(el => {
+    if (el.children.length > 0) return false;
+    return /^(VENDOR|MITRA_VENDOR|PARTNER_VENDOR)$/.test((el.textContent || '').trim().toUpperCase());
+  });
+
   const roleStr = String(
     appState.currentUser?.role ||
+    appState.currentUser?.tipe ||
+    appState.user?.role ||
     appState.userRole ||
     appState.role ||
     appState.loginRole ||
     appState.session?.role ||
     ''
   ).toUpperCase();
-  const isVendorMode = roleStr.includes('VENDOR') || Boolean(document.getElementById('viewVendor'));
+
+  const isVendorMode =
+    roleStr.includes('VENDOR') ||
+    hasVendorBadge ||
+    Boolean(document.getElementById('viewVendor')) ||
+    Boolean(document.getElementById('vendorDashboard')) ||
+    /\bVENDOR\b/.test(bodyText);
 
   const vendorId = String(
     appState.currentUser?.vendorId ||
     appState.currentUser?.idVendor ||
     appState.currentUser?.id ||
+    appState.user?.vendorId ||
     appState.vendorId ||
     ''
   ).trim().toLowerCase();
@@ -212,20 +227,15 @@ function updateStats() {
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
   const pendingConfCount = Math.max(0, executedCount - completedCount);
 
-  const containers = [
-    document.getElementById('viewHome'),
-    document.getElementById('viewVendor'),
-    document.getElementById('vendorDashboard'),
-    document.getElementById('app')
-  ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
-
   const pillHtml = (count) => `
     <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1">
       Pending: <strong class="font-bold ml-1">${count}</strong>
     </span>
   `;
 
-  containers.forEach(rootEl => {
+  const applyToRoot = (rootEl) => {
+    if (!rootEl) return;
+
     rootEl.querySelectorAll('div, span').forEach(el => {
       const t = (el.textContent || '').trim();
       if (/^0[1-4]$/.test(t) && el.children.length === 0 && !el.closest('header, nav')) {
@@ -267,7 +277,9 @@ function updateStats() {
     if (sampleLabel) {
       const statGrid = sampleLabel.closest('.grid, [class*="grid-cols"]');
       if (statGrid) {
+        statGrid.setAttribute('data-stats-managed', '1');
         const isVendorContainer = isVendorMode || Boolean(rootEl.closest('#viewVendor, #vendorDashboard'));
+
         if (isVendorContainer) {
           statGrid.className = 'grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2';
           statGrid.innerHTML = `
@@ -321,7 +333,32 @@ function updateStats() {
         }
       }
     }
-  });
+  };
+
+  const containers = [
+    document.getElementById('viewHome'),
+    document.getElementById('viewVendor'),
+    document.getElementById('vendorDashboard'),
+    document.getElementById('app'),
+    document.body
+  ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
+
+  containers.forEach(applyToRoot);
+
+  if (!window.__statsGuardInstalled && document.body) {
+    window.__statsGuardInstalled = true;
+    let guardTimer = null;
+    const obs = new MutationObserver(() => {
+      const hasOutletInVendor = isVendorMode && Array.from(document.querySelectorAll('div, span, p')).some(
+        el => el.children.length === 0 && (el.textContent || '').trim().toLowerCase() === 'outlet'
+      );
+      if (hasOutletInVendor) {
+        clearTimeout(guardTimer);
+        guardTimer = setTimeout(() => updateStats(), 30);
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -424,6 +461,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
