@@ -115,3 +115,4 @@ function createNewOutlet(sessionUser, payload) {
   appendRowWithPhotoCols_(SHEETS.OUTLET, baseHeaders, rowMap, photoUrls);
   return { success: true, outletId: newId, namaOutlet: rowMap.Nama_Outlet };
 }
+

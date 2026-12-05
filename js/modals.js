@@ -5,12 +5,19 @@
 function isVendorUser() {
   return getNormalizedUserRole() === 'VENDOR' || String(appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
 }
-function isAdminUser() {
+function isMasterHoUser() {
   const r = getNormalizedUserRole();
-  return r.includes('ADMIN') || r === 'HO' || r === 'RFPM';
+  return r === 'MASTER_HO' || r === 'HO' || r === 'ADMIN_HO' || r === 'SUPER_ADMIN';
+}
+function isRegionalAdminOnly() {
+  if (isMasterHoUser() || isVendorUser()) return false;
+  const r = getNormalizedUserRole();
+  return r.includes('ADMIN') || r === 'RFPM';
 }
 function canCreateOutletOrDealing() {
-  return !isVendorUser() && !isAdminUser();
+  if (isMasterHoUser()) return true;
+  if (isVendorUser() || isRegionalAdminOnly()) return false;
+  return true;
 }
 function enforceRoleUiRestrictions() {
   if (canCreateOutletOrDealing()) return;
@@ -19,6 +26,134 @@ function enforceRoleUiRestrictions() {
   });
 }
 document.addEventListener('DOMContentLoaded', () => setTimeout(enforceRoleUiRestrictions, 300));
+
+async function promptCancelOutletByMaster(outletId, namaOutlet) {
+  if (!isMasterHoUser()) return alert('Hanya MASTER_HO yang dapat membatalkan Outlet.');
+  const alasan = prompt(`Masukkan alasan pembatalan / penonaktifan outlet ${namaOutlet} (${outletId}):`);
+  if (!alasan) return;
+  toggleGlobalSaveLock(true, `Membatalkan outlet ${outletId}...`);
+  try {
+    await callGasApi('cancelOutlet', { user: appState.sessionUser, outletId, alasan });
+    closeOutletDetailModal();
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    toggleGlobalSaveLock(false);
+    alert(`Outlet ${outletId} berhasil dibatalkan.`);
+  } catch (err) {
+    toggleGlobalSaveLock(false);
+    alert(err.message || 'Gagal membatalkan outlet.');
+  }
+}
+
+async function promptCancelSpsdByMaster(docNo) {
+  if (!isMasterHoUser()) return alert('Hanya MASTER_HO yang dapat membatalkan SPK/SPSD.');
+  const alasan = prompt(`Masukkan alasan pembatalan SPK / SPSD ${docNo}:`);
+  if (!alasan) return;
+  toggleGlobalSaveLock(true, `Membatalkan SPK ${docNo}...`);
+  try {
+    await callGasApi('cancelSPSD', { user: appState.sessionUser, docNo, alasan });
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    toggleGlobalSaveLock(false);
+    alert(`SPK ${docNo} berhasil dibatalkan.`);
+  } catch (err) {
+    toggleGlobalSaveLock(false);
+    alert(err.message || 'Gagal membatalkan SPK.');
+  }
+}
+
+function openMasterReviseModal(docNo) {
+  if (!isMasterHoUser()) return alert('Akses khusus MASTER_HO.');
+  const allTrx = appState.dashboardCache?.transaksi || [];
+  const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
+  if (!trx) return alert('Dokumen tidak ditemukan.');
+
+  let modal = document.getElementById('modalMasterRevise');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalMasterRevise';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+
+  const vendors = (appState.catalogs && Array.isArray(appState.catalogs.vendors)) ? appState.catalogs.vendors : [];
+  const vendorOpts = vendors.map(v => `<option value="${v.Vendor_ID}" ${String(v.Vendor_ID) === String(trx.Vendor_ID) ? 'selected' : ''}>${v.Nama_Vendor} (${v.Vendor_ID})</option>`).join('');
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-3.5 text-xs">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-purple-600">MASTER_HO — Full Control</span>
+          <h3 class="text-base font-extrabold text-slate-900">Revisi & Override ${trx.DOCNO}</h3>
+        </div>
+        <button type="button" onclick="document.getElementById('modalMasterRevise').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveMasterRevise(event, '${trx.DOCNO}')" class="space-y-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Vendor Pelaksana</label>
+          <select id="revVendorId" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white">${vendorOpts}</select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Brand</label>
+            <input id="revBrand" type="text" value="${trx.Brand || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Jenis Program</label>
+            <input id="revProgram" type="text" value="${trx.Jenis_Program || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase font-bold">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nomor AP</label>
+            <input id="revNoAp" type="text" value="${trx.No_Action_Proposal || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase font-mono font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Status Alur</label>
+            <select id="revStatusAlur" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold">
+              <option value="MENUNGGU MAPPING AP" ${trx.Status_Alur === 'MENUNGGU MAPPING AP' ? 'selected' : ''}>MENUNGGU MAPPING AP</option>
+              <option value="READY EXECUTION" ${trx.Status_Alur === 'READY EXECUTION' ? 'selected' : ''}>READY EXECUTION</option>
+              <option value="EXECUTED" ${trx.Status_Alur === 'EXECUTED' ? 'selected' : ''}>EXECUTED</option>
+              <option value="CONFIRMED" ${trx.Status_Alur === 'CONFIRMED' ? 'selected' : ''}>CONFIRMED</option>
+              <option value="CANCELLED" ${trx.Status_Alur === 'CANCELLED' ? 'selected' : ''}>CANCELLED</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Catatan Revisi MASTER_HO</label>
+          <input id="revCatatan" type="text" value="${trx.Catatan_Admin || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="document.getElementById('modalMasterRevise').style.display='none'" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+          <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-600 text-white font-bold shadow-lg shadow-purple-200">Simpan Revisi</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+async function handleSaveMasterRevise(e, docNo) {
+  e.preventDefault();
+  toggleGlobalSaveLock(true, `Menyimpan revisi ${docNo}...`);
+  try {
+    await callGasApi('reviseSPSDByMaster', {
+      user: appState.sessionUser,
+      docNo,
+      Vendor_ID: document.getElementById('revVendorId').value,
+      Brand: document.getElementById('revBrand').value.toUpperCase(),
+      Jenis_Program: document.getElementById('revProgram').value.toUpperCase(),
+      No_Action_Proposal: document.getElementById('revNoAp').value.toUpperCase(),
+      Status_Alur: document.getElementById('revStatusAlur').value,
+      Catatan_Admin: document.getElementById('revCatatan').value
+    });
+    document.getElementById('modalMasterRevise').style.display = 'none';
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    toggleGlobalSaveLock(false);
+    alert(`Revisi ${docNo} berhasil disimpan.`);
+  } catch (err) {
+    toggleGlobalSaveLock(false);
+    alert(err.message || 'Gagal menyimpan revisi.');
+  }
+}
 let selectedOutletPhotos = [];
 let selectedDealingPhotos = [];
 let dealingItemRows = [];
@@ -408,6 +543,7 @@ function ensureOutletModalDom() {
 
 function openNewOutletModal() {
   if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Anda tidak memiliki izin mendaftarkan outlet baru.');
+  if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Anda tidak memiliki izin mendaftarkan outlet baru.');
   const modal = ensureOutletModalDom();
   modal.classList.remove('hidden');
   modal.style.display = 'flex';
@@ -697,7 +833,7 @@ function openOutletDetailModal(outletId) {
               <span class="text-[10px] text-slate-500 truncate">Vendor: <strong class="text-slate-700">${vendorDisplay}</strong></span>
               <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">
                 Pilih & Proses
-              </button>
+              </button> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
             </div>
           </div>`;
       }).join('')
@@ -732,7 +868,7 @@ function openOutletDetailModal(outletId) {
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Kode Dealing (${deals.length})</h4>
-          ${isVendor ? '' : `<button type="button" onclick="openDealingModalForOutlet('${outlet.Outlet_ID}')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold shadow-sm">+ Buat Dealing Baru</button>`}
+          ${isMasterHoUser() ? `<button type="button" onclick="promptCancelOutletByMaster('${outlet.Outlet_ID}', '${(outlet.Nama_Outlet || '').replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">Cancel Outlet</button>` : ''} ${!canDeal ? '' : `<button type="button" onclick="openDealingModalForOutlet('${outlet.Outlet_ID}')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold shadow-sm">+ Buat Dealing Baru</button>`}
         </div>
         <div class="space-y-2.5">${dealsHtml}</div>
       </div>
@@ -1039,6 +1175,7 @@ function renderDealingPhotoPreviews() {
 }
 
 function openDealingModalForOutlet(outletId) {
+  if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Admin Regional hanya fokus pada Mapping AP.');
   if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Admin hanya fokus pada Mapping AP dan tidak dapat membuat Dealing baru.');
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : (appState.outletList || []);
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
@@ -1261,4 +1398,5 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
