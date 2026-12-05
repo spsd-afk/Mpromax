@@ -184,47 +184,42 @@ function updateStats() {
     if (el) el.textContent = String(val);
   };
 
+  setText('statTotalOutlets', totalOutlets);
+  setText('statTotalDealing', totalDealing);
+  setText('statTotalExecution', executedCount);
+  setText('statTotalConfirm', completedCount);
+  setText('totalActiveDocs', totalDealing);
   setText('kpiOutlets', totalOutlets);
   setText('kpiDealing', totalDealing);
-  setText('kpiDealingMapped', mappedCount);
-  setText('kpiDealingUnmapped', unmappedCount);
   setText('kpiExecution', executedCount);
-  setText('kpiExecutionPending', pendingExecCount);
   setText('kpiConfirmation', completedCount);
-  setText('kpiConfirmationDebt', pendingConfCount);
 
-  const kpiHost = document.getElementById('kpiPipelineBar') || document.getElementById('kpiContainer') || document.getElementById('statsBar');
+  const kpiHost = document.getElementById('kpiPipelineBar');
   if (kpiHost) {
     kpiHost.innerHTML = `
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div class="p-3 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outlets</div>
-          <div id="kpiOutlets" class="text-xl font-black text-slate-900 mt-0.5">${totalOutlets}</div>
-          <div class="text-[10px] text-slate-500 mt-1">Registered outlets</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wide text-slate-400 truncate">Outlets</div>
+          <div class="text-lg font-black text-slate-900 leading-tight mt-0.5">${totalOutlets}</div>
+          <div class="text-[10px] text-slate-500 truncate">Registered</div>
         </div>
 
-        <div class="p-3 rounded-2xl bg-white border border-blue-200 shadow-2xs">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Dealing</div>
-          <div id="kpiDealing" class="text-xl font-black text-blue-950 mt-0.5">${totalDealing}</div>
-          <div class="text-[10px] text-slate-600 mt-1">
-            Mapped: <strong id="kpiDealingMapped" class="text-emerald-700">${mappedCount}</strong> • Unmapped: <strong id="kpiDealingUnmapped" class="text-amber-700">${unmappedCount}</strong>
-          </div>
+        <div class="p-2.5 rounded-xl bg-white border border-blue-200 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wide text-blue-600 truncate">Dealing</div>
+          <div class="text-lg font-black text-blue-950 leading-tight mt-0.5">${totalDealing}</div>
+          <div class="text-[10px] text-slate-600 truncate">M:${mappedCount} / U:${unmappedCount}</div>
         </div>
 
-        <div class="p-3 rounded-2xl bg-white border border-purple-200 shadow-2xs">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-purple-600">Execution</div>
-          <div id="kpiExecution" class="text-xl font-black text-purple-950 mt-0.5">${executedCount}</div>
-          <div class="text-[10px] text-slate-600 mt-1">
-            Executed: <strong id="kpiExecutionPending" class="text-purple-700">${executedCount}</strong> • Pending: <strong class="text-amber-700">${pendingExecCount}</strong>
-          </div>
+        <div class="p-2.5 rounded-xl bg-white border border-purple-200 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wide text-purple-600 truncate">Execution</div>
+          <div class="text-lg font-black text-purple-950 leading-tight mt-0.5">${executedCount}</div>
+          <div class="text-[10px] text-slate-600 truncate">Done:${executedCount} / Pend:${pendingExecCount}</div>
         </div>
 
-        <div class="p-3 rounded-2xl bg-white border border-emerald-200 shadow-2xs">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Confirmation</div>
-          <div id="kpiConfirmation" class="text-xl font-black text-emerald-950 mt-0.5">${completedCount}</div>
-          <div class="text-[10px] text-slate-600 mt-1">
-            Completed: <strong class="text-emerald-700">${completedCount}</strong> • Pending Debt: <strong id="kpiConfirmationDebt" class="text-rose-700">${pendingConfCount}</strong>
-          </div>
+        <div class="p-2.5 rounded-xl bg-white border border-emerald-200 min-w-0">
+          <div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700 truncate">Confirmation</div>
+          <div class="text-lg font-black text-emerald-950 leading-tight mt-0.5">${completedCount}</div>
+          <div class="text-[10px] text-slate-600 truncate">Comp:${completedCount} / Debt:${pendingConfCount}</div>
         </div>
       </div>
     `;
@@ -331,6 +326,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
