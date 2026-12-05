@@ -2164,7 +2164,8 @@ async function printVendorExecutionDocument(docNo) {
     }
   };
 
-  if (Array.isArray(fetchedExecPhotos)) fetchedExecPhotos.forEach(pushExecUrl);`r`n  if (Array.isArray(trx.executionPhotos)) {
+  if (Array.isArray(fetchedExecPhotos)) fetchedExecPhotos.forEach(pushExecUrl);
+  if (Array.isArray(trx.executionPhotos)) {
     trx.executionPhotos.forEach(pushExecUrl);
   }
 
@@ -2302,6 +2303,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
