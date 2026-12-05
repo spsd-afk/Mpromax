@@ -1,6 +1,6 @@
 ﻿function appendExecutionConfirmLog_(trxSheet, docNo, outletId, actorId, aktivitas, statusLabel, photoUrls) {
   try {
-    const ss = trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
+    const ss = (typeof getDB_ === 'function') ? getDB_() : (trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet());
     if (!ss) return;
     const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
     let logSheet = ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm');
@@ -757,7 +757,7 @@ function getVendorExecutionPhotos(user, data) {
   };
 
   const trxSheet = getSheet_(SHEETS.TRANSAKSI);
-  const ss = trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
+  const ss = (typeof getDB_ === 'function') ? getDB_() : (trxSheet ? trxSheet.getParent() : SpreadsheetApp.getActiveSpreadsheet());
   let statusAlur = '';
   let venId = '';
 
@@ -900,6 +900,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 

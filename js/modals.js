@@ -1266,6 +1266,64 @@ function renderDealingItemRows() {
 
   box.innerHTML = dealingItemRows.map((it, idx) => {
     const isMat = it.kategori === 'Material Branding';
+    const namaUpper = String(it.namaItem || '').toUpperCase();
+    const satUpper = String(it.satuan || '').toUpperCase();
+    const isFreshMoney = !isMat && (namaUpper.includes('FRESH MONEY') || satUpper === 'RUPIAH' || satUpper === 'RP');
+
+    if (isFreshMoney) {
+      it.satuan = 'RUPIAH';
+      it.dimensiL = '-';
+      it.dimensiW = '-';
+      it.dimensiH = '-';
+    } else if (!isMat) {
+      it.dimensiL = '-';
+      it.dimensiW = '-';
+      it.dimensiH = '-';
+      if (!it.satuan || satUpper === 'RUPIAH') it.satuan = 'PCS';
+    }
+
+    const nominalVal = Number(it.qty) || 0;
+    const formattedRp = nominalVal > 0 ? ('Rp ' + nominalVal.toLocaleString('id-ID')) : 'Rp 0';
+
+    let fieldsHtml = '';
+    if (isFreshMoney) {
+      fieldsHtml = `
+        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+          <div class="flex items-center justify-between">
+            <label class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-900">Nominal Fresh Money (Rupiah)</label>
+            <span class="text-[11px] font-extrabold text-emerald-700" id="freshNominalPreview_${idx}">${formattedRp}</span>
+          </div>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-emerald-700">Rp</span>
+            <input type="number" min="1" step="1000" value="${it.qty || ''}"
+              oninput="updateDealingItemField(${idx}, 'qty', this.value); const p=document.getElementById('freshNominalPreview_${idx}'); if(p) p.textContent='Rp '+(Number(this.value)||0).toLocaleString('id-ID');"
+              placeholder="Masukkan nominal rupiah (contoh: 1500000)"
+              class="w-full pl-9 pr-3 py-2 rounded-lg border border-emerald-300 bg-white text-right text-xs font-extrabold text-emerald-950 focus:outline-none focus:border-emerald-600">
+          </div>
+        </div>`;
+    } else if (!isMat) {
+      fieldsHtml = `
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Satuan Barang</span>
+            <input type="text" value="${it.satuan || 'PCS'}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="PCS / UNIT" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] uppercase font-semibold bg-slate-50">
+          </div>
+          <div>
+            <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Jumlah (Qty)</span>
+            <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-right">
+          </div>
+        </div>`;
+    } else {
+      fieldsHtml = `
+        <div class="grid grid-cols-5 gap-1.5">
+          <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+          <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+          <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+          <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] uppercase font-semibold bg-slate-50">
+          <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+        </div>`;
+    }
+
     return `
     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
       <div class="flex items-center justify-between gap-2">
@@ -1277,21 +1335,14 @@ function renderDealingItemRows() {
       </div>
       <button type="button" onclick="openItemCatalogSlicer(${idx})" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-blue-400 flex items-center justify-between text-left">
         <span class="text-[11px] ${it.namaItem ? 'font-bold text-slate-800' : 'font-semibold text-slate-400'}">
-          ${it.namaItem || (isMat ? 'Pilih Item Material Branding...' : 'Pilih Item Kompensasi...')}
+          ${it.namaItem || (isMat ? 'Pilih Item Material Branding...' : 'Pilih Item Kompensasi (Fresh Money / Barang)...')}
         </span>
         <span class="text-slate-400 text-[10px]">▼</span>
       </button>
-      <div class="grid grid-cols-5 gap-1.5">
-        <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] uppercase font-semibold bg-slate-50">
-        <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
-      </div>
+      ${fieldsHtml}
     </div>`;
   }).join('');
 }
-
 async function handleAddDealingPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
@@ -1380,15 +1431,20 @@ async function handleSubmitSpsd(e) {
   if (!brand) return alert('Harap pilih Brand terlebih dahulu.');
   if (!jenisProgram) return alert('Harap pilih Jenis Program terlebih dahulu.');
 
-  const cleanItems = dealingItemRows.filter(it => it.namaItem.trim()).map(it => ({
-    kategori: it.kategori,
-    namaItem: it.namaItem.trim().toUpperCase(),
-    dimensiL: it.dimensiL || '-',
-    dimensiW: it.dimensiW || '-',
-    dimensiH: it.dimensiH || '-',
-    satuan: (it.satuan || 'PCS').toUpperCase(),
-    qty: Number(it.qty) || 1
-  }));
+  const cleanItems = dealingItemRows.filter(it => it.namaItem.trim()).map(it => {
+    const isMat = it.kategori === 'Material Branding';
+    const namaUp = it.namaItem.trim().toUpperCase();
+    const isFresh = !isMat && (namaUp.includes('FRESH MONEY') || String(it.satuan || '').toUpperCase() === 'RUPIAH');
+    return {
+      kategori: it.kategori,
+      namaItem: namaUp,
+      dimensiL: isMat ? (it.dimensiL || '-') : '-',
+      dimensiW: isMat ? (it.dimensiW || '-') : '-',
+      dimensiH: isMat ? (it.dimensiH || '-') : '-',
+      satuan: isFresh ? 'RUPIAH' : (it.satuan || 'PCS').toUpperCase(),
+      qty: Number(it.qty) || 1
+    };
+  });
 
   if (!cleanItems.length) return alert('Harap pilih minimal 1 item Material Branding atau Kompensasi.');
   if (!selectedDealingPhotos.length) return alert('Harap ambil minimal 1 foto bukti dealing.');
@@ -2377,4 +2433,5 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
