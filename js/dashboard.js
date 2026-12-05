@@ -199,6 +199,8 @@ function updateStats() {
   };
 
   const mappedCount = activeTrx.filter(isMapped).length;
+  const pendingMapCount = Math.max(0, totalDealing - mappedCount);
+
   const isExecuted = (t) => {
     const st = String(t.Status_Alur || t.status || '').toUpperCase();
     return st.includes('KONFIRMASI') || st.includes('COMPLETED');
@@ -216,6 +218,12 @@ function updateStats() {
     document.getElementById('vendorDashboard'),
     document.getElementById('app')
   ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
+
+  const pillHtml = (count) => `
+    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1">
+      Pending: <strong class="font-bold ml-1">${count}</strong>
+    </span>
+  `;
 
   containers.forEach(rootEl => {
     rootEl.querySelectorAll('div, span').forEach(el => {
@@ -239,48 +247,79 @@ function updateStats() {
       }
     });
 
+    const activeDocTitle = Array.from(rootEl.querySelectorAll('div, span, p, a, button')).find(el =>
+      el.children.length === 0 && /^(total dokumen aktif|lihat semua)$/i.test((el.textContent || '').trim())
+    );
+    if (activeDocTitle) {
+      const topRow = activeDocTitle.closest('.flex, .grid, [class*="justify-between"]') || activeDocTitle.parentElement;
+      if (topRow) topRow.style.display = 'none';
+    }
+
+    const mappedBetween = rootEl.querySelector('[data-mapped-between="1"]');
+    if (mappedBetween) mappedBetween.remove();
+
     const sampleLabel = Array.from(rootEl.querySelectorAll('div, span, p')).find(el => {
       if (el.children.length > 0 || el.closest('header, nav')) return false;
       const t = (el.textContent || '').trim().toLowerCase();
-      return t === 'outlet' || t === 'dealing' || t === 'execution' || t === 'confirm';
+      return t === 'outlet' || t === 'dealing' || t === 'mapping' || t === 'execution' || t === 'confirm';
     });
 
     if (sampleLabel) {
-      const row4 = sampleLabel.closest('.grid, [class*="grid-cols"]');
-      if (row4) {
-        row4.className = 'grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-3';
-        row4.innerHTML = `
-          <div class="px-1.5 flex flex-col items-center">
-            <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
-            <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
-          </div>
-          <div class="px-1.5 flex flex-col items-center">
-            <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-            <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
-          </div>
-          <div class="px-1.5 flex flex-col items-center">
-            <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-            <div class="text-[11px] text-slate-600 mt-1">Execution</div>
-            <div class="text-[10px] text-amber-700 mt-1 leading-tight">Pending: <strong class="font-bold">${pendingExecCount}</strong></div>
-            <div class="text-[10px] text-amber-700 mt-0.5 leading-tight">Mapped: <strong class="font-bold">${mappedCount}</strong></div>
-          </div>
-          <div class="px-1.5 flex flex-col items-center">
-            <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-            <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
-            <div class="text-[10px] text-amber-700 mt-1 leading-tight">Pending: <strong class="font-bold">${pendingConfCount}</strong></div>
-          </div>
-        `;
+      const statGrid = sampleLabel.closest('.grid, [class*="grid-cols"]');
+      if (statGrid) {
+        const isVendorContainer = isVendorMode || Boolean(rootEl.closest('#viewVendor, #vendorDashboard'));
+        if (isVendorContainer) {
+          statGrid.className = 'grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2';
+          statGrid.innerHTML = `
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
+              ${pillHtml(pendingMapCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Execution</div>
+              ${pillHtml(pendingExecCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
+              ${pillHtml(pendingConfCount)}
+            </div>
+          `;
+        } else {
+          statGrid.className = 'grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2';
+          statGrid.innerHTML = `
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
+              ${pillHtml(pendingMapCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Execution</div>
+              ${pillHtml(pendingExecCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
+              ${pillHtml(pendingConfCount)}
+            </div>
+          `;
+        }
       }
-    }
-
-    const activeDocTitle = Array.from(rootEl.querySelectorAll('div, span, p')).find(el =>
-      el.children.length === 0 && /total dokumen aktif/i.test((el.textContent || '').trim())
-    );
-    if (activeDocTitle && activeDocTitle.parentElement) {
-      const activeNum = Array.from(activeDocTitle.parentElement.querySelectorAll('div, span, p, strong')).find(n =>
-        n !== activeDocTitle && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim())
-      );
-      if (activeNum) activeNum.textContent = String(totalDealing);
     }
   });
 }
@@ -385,6 +424,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
