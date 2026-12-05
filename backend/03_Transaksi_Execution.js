@@ -437,9 +437,22 @@ function getDashboardData(user) {
       const dVals = shDet.getDataRange().getValues();
       const dHeaders = dVals[0].map(h => String(h).trim());
       for (let r = 1; r < dVals.length; r++) {
-        const dObj = {};
-        dHeaders.forEach((h, idx) => { if (h) dObj[h] = dVals[r][idx]; });
-        const dNo = String(dObj.DOCNO || dVals[r][1] || '').trim();
+        const dObj = {
+          Line_ID: dVals[r][0],
+          DOCNO: dVals[r][1],
+          Kategori: dVals[r][2],
+          Nama_Item: dVals[r][3],
+          Dimensi_L: dVals[r][4],
+          Dimensi_W: dVals[r][5],
+          Dimensi_H: dVals[r][6],
+          Satuan: dVals[r][7],
+          Qty_Order: dVals[r][8],
+          Qty_Terpasang: dVals[r][9],
+          Qty_Pending: dVals[r][10],
+          Qty_Sisa: dVals[r][11]
+        };
+        dHeaders.forEach((h, idx) => { if (h && dVals[r][idx] !== '') dObj[h] = dVals[r][idx]; });
+        const dNo = String(dObj.DOCNO || '').trim();
         if (!dNo) continue;
         if (!itemsByDoc[dNo]) itemsByDoc[dNo] = [];
         itemsByDoc[dNo].push(dObj);
@@ -595,3 +608,4 @@ function confirmExecutionInternal(sessionUser, payload) {
   trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
   return { success: true, docNo: docNo, status: nextStatus };
 }
+

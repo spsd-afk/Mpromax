@@ -883,11 +883,9 @@ function openOutletDetailModal(outletId) {
             <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
               <span class="text-[10px] text-slate-500 truncate">Vendor: <strong class="text-slate-700">${vendorDisplay}</strong></span>
               <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                <button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">
-                  🖨️ Cetak SPSD
-                </button>
-                <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">
-                  ${isVendor ? 'Eksekusi' : 'Pilih & Proses'}
+                ${isVendor ? '' : `<button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">🖨️ Cetak SPSD</button>`}
+                <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl ${isVendor ? 'bg-purple-700 hover:bg-purple-800' : 'bg-slate-900 hover:bg-slate-800'} text-white text-[11px] font-semibold shrink-0">
+                  ${isVendor ? 'Eksekusi Lapangan' : 'Pilih & Proses'}
                 </button>
               </div> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
             </div>
@@ -1655,15 +1653,37 @@ function openVendorExecutionModal(trx) {
   const itemsHtml = items.length
     ? items.map((it, idx) => {
         const lineId = it.Line_ID || `${trx.DOCNO}-L${idx + 1}`;
+        const kat = String(it.Kategori || it.kategori || '').toUpperCase();
         const nama = it.Nama_Item || it.namaItem || 'Item Branding';
+        const sat = String(it.Satuan || it.satuan || 'PCS').toUpperCase();
         const sisa = Number(it.Qty_Sisa ?? it.Qty_Order ?? it.qty ?? 1);
+        const isFresh = kat.includes('FRESH MONEY') || sat === 'RUPIAH' || String(nama).toUpperCase().includes('FRESH MONEY');
+
+        if (isFresh) {
+          return `
+            <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-emerald-900">${nama}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Target: Rp ${sisa.toLocaleString('id-ID')}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-600">Realisasi Diserahkan (Rp):</span>
+                <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-36 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
+              </div>
+            </div>`;
+        }
+
         return `
           <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
             <div>
+              <span class="text-[9px] font-bold uppercase text-slate-400">${kat || 'MATERIAL'}</span>
               <div class="font-bold text-slate-800">${nama}</div>
-              <div class="text-[10px] text-slate-500">Order/Sisa: ${sisa} ${it.Satuan || it.satuan || 'PCS'}</div>
+              <div class="text-[10px] text-slate-500">Order / Sisa: <strong>${sisa} ${sat}</strong></div>
             </div>
-            <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
+            <div class="text-right">
+              <span class="block text-[9px] text-slate-400 mb-0.5">Terpasang</span>
+              <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
+            </div>
           </div>`;
       }).join('')
     : `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
@@ -1703,9 +1723,8 @@ function openVendorExecutionModal(trx) {
         <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
           Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mencetak SPSD atau menunggu status siap eksekusi.
         </div>
-        <div class="flex gap-2">
-          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-1/2 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Tutup</button>
-          <button type="button" onclick="printSpsdDocument('${trx.DOCNO}')" class="w-1/2 py-3 rounded-xl bg-slate-900 text-white font-bold">🖨️ Cetak SPSD</button>
+        <div>
+          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
         </div>
       ` : `
         <form onsubmit="handleSubmitVendorExec(event, '${trx.DOCNO}')" class="space-y-3">
@@ -1958,4 +1977,5 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
