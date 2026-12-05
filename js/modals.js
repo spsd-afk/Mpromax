@@ -1938,13 +1938,57 @@ function openInternalConfirmModal(trx) {
     modal.id = 'modalInternalConf';
     document.body.appendChild(modal);
   }
+  modal.style.display = 'flex';
   modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
 
+  const items = Array.isArray(trx.items) ? trx.items : [];
+  const itemRowsHtml = items.length ? items.map((it, idx) => {
+    const lineId = it.Line_ID || it.lineId || ('LINE-' + (idx + 1));
+    const kat = String(it.Kategori || it.kategori || '-').toUpperCase();
+    const nama = it.Nama_Item || it.namaItem || '-';
+    const sat = String(it.Satuan || it.satuan || 'PCS').toUpperCase();
+    const isFresh = kat.includes('FRESH MONEY') || sat === 'RUPIAH' || String(nama).toUpperCase().includes('FRESH MONEY');
+    const qtyDeal = Number(it.Qty_Order ?? it.qty ?? 0);
+    const qtyVendor = Number(it.Qty_Terpasang ?? it.Qty_Realisasi ?? 0);
+    const dealLabel = isFresh ? ('Rp ' + qtyDeal.toLocaleString('id-ID')) : (qtyDeal + ' ' + sat);
+    const vendorLabel = isFresh ? ('Rp ' + qtyVendor.toLocaleString('id-ID')) : (qtyVendor + ' ' + sat);
+
+    return `
+      <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2" data-conf-row="1" data-line-id="${lineId}" data-item-name="${nama}" data-qty-deal="${qtyDeal}" data-qty-vendor="${qtyVendor}">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${kat}</span>
+            <div class="font-extrabold text-slate-800 mt-1">${nama}</div>
+          </div>
+          <span class="text-[10px] font-bold text-slate-400">#${idx + 1}</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="p-2 rounded-lg bg-blue-50/70 border border-blue-100">
+            <div class="text-[10px] font-semibold text-blue-700">1. Dealing (SPSD)</div>
+            <div class="font-extrabold text-blue-950 mt-0.5">${dealLabel}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-amber-50/70 border border-amber-100">
+            <div class="text-[10px] font-semibold text-amber-700">2. Eksekusi Vendor</div>
+            <div class="font-extrabold text-amber-950 mt-0.5">${vendorLabel}</div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-emerald-800 mb-1">
+            3. Konfirmasi Aktual Lapangan FPS (${isFresh ? 'Nominal Rp' : sat}) *
+          </label>
+          <input type="number" min="0" step="any" value="" placeholder="Wajib isi aktual lapangan (contoh: ${qtyVendor})"
+            class="conf-actual-input w-full px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50/30 font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+      </div>`;
+  }).join('') : '<div class="p-3 rounded-xl bg-white border border-slate-200 text-slate-500 text-center">Tidak ada rincian item pada dokumen ini.</div>';
+
   modal.innerHTML = `
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan (FPS)</span>
           <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
         </div>
         <button type="button" onclick="document.getElementById('modalInternalConf').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
@@ -1954,6 +1998,14 @@ function openInternalConfirmModal(trx) {
         <div class="font-extrabold text-slate-800">${trx.outletInfo?.Nama_Outlet || trx.Outlet_ID}</div>
         <div>${trx.Brand} — ${trx.Jenis_Program}</div>
         <div>Vendor: <strong>${resolveVendorDisplayName(trx.Vendor_ID)}</strong></div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-slate-800">Pencocokan Kuantitas / Nominal</span>
+          <span class="text-[10px] text-slate-500">Dealing vs Vendor vs FPS</span>
+        </div>
+        ${itemRowsHtml}
       </div>
 
       <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
@@ -1967,7 +2019,7 @@ function openInternalConfirmModal(trx) {
 
       <div>
         <label class="block font-bold text-slate-700 mb-1">Catatan Konfirmasi</label>
-        <textarea id="internalConfNote" rows="2" placeholder="Catatan hasil pengecekan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200"></textarea>
+        <textarea id="internalConfNote" rows="2" placeholder="Catatan hasil pengecekan (misal: selisih fisik di lokasi)..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200"></textarea>
       </div>
 
       <div class="flex gap-2 pt-1">
@@ -1977,7 +2029,6 @@ function openInternalConfirmModal(trx) {
     </div>
   `;
 }
-
 async function handleAddConfPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
@@ -1998,41 +2049,63 @@ async function handleAddConfPhotos(inputEl) {
 }
 
 async function handleSubmitInternalConf(docNo, approved) {
-  if (approved && !selectedConfPhotos.length) return alert('Harap ambil minimal 1 foto pengecekan lapangan.');
-  toggleGlobalSaveLock(true, 'Menyimpan konfirmasi akhir...');
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      try {
-        await callGasApi('confirmExecutionInternal', {
-          user: appState.sessionUser,
-          docNo,
-          approved,
-          photos: selectedConfPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl })),
-          catatanInternal: document.getElementById('internalConfNote')?.value.trim() || '',
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude
-        });
-        const trx = (appState.dashboardCache.transaksi || []).find(t => String(t.DOCNO || '').trim() === String(docNo).trim());
-        if (trx) trx.Status_Alur = approved ? 'COMPLETED' : 'READY EXECUTION';
-        if (typeof updateStats === 'function') updateStats();
-        if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
-        document.getElementById('modalInternalConf').style.display = 'none';
-        toggleGlobalSaveLock(false);
-        alert(approved ? 'Dokumen berhasil dikonfirmasi SAH (COMPLETED).' : 'Dikembalikan ke Vendor untuk revisi.');
-        if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
-      } catch (err) {
-        toggleGlobalSaveLock(false);
-        alert(err.message || 'Gagal menyimpan konfirmasi.');
-      }
-    },
-    (err) => {
-      toggleGlobalSaveLock(false);
-      alert('Aktifkan izin lokasi GPS: ' + err.message);
-    },
-    { enableHighAccuracy: true, timeout: 12000 }
-  );
-}
+  const rows = Array.from(document.querySelectorAll('#modalInternalConf [data-conf-row="1"]'));
+  const confirmedItems = [];
 
+  for (const r of rows) {
+    const inp = r.querySelector('.conf-actual-input');
+    const rawVal = inp ? String(inp.value || '').trim() : '';
+    const itemName = r.getAttribute('data-item-name') || 'Item';
+    if (approved && rawVal === '') {
+      if (inp) inp.focus();
+      return alert('Konfirmasi aktual lapangan wajib diisi untuk: ' + itemName + ' (isi 0 jika tidak terpasang).');
+    }
+    const numVal = rawVal === '' ? 0 : Number(rawVal);
+    if (isNaN(numVal) || numVal < 0) {
+      if (inp) inp.focus();
+      return alert('Nilai konfirmasi tidak valid untuk: ' + itemName);
+    }
+    confirmedItems.push({
+      lineId: r.getAttribute('data-line-id') || '',
+      itemName: itemName,
+      qtyDealing: Number(r.getAttribute('data-qty-deal') || 0),
+      qtyVendor: Number(r.getAttribute('data-qty-vendor') || 0),
+      qtyConfirm: numVal
+    });
+  }
+
+  if (approved && (!Array.isArray(selectedConfPhotos) || selectedConfPhotos.length === 0)) {
+    return alert('Wajib melampirkan minimal 1 foto pengecekan lapangan sebelum Konfirmasi Sah.');
+  }
+
+  const note = (document.getElementById('internalConfNote')?.value || '').trim();
+  if (!approved && !note) {
+    return alert('Isi catatan konfirmasi terlebih dahulu jika meminta revisi.');
+  }
+
+  if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(true, 'Menyimpan konfirmasi FPS...');
+  try {
+    const res = await callGasApi('confirmExecutionInternal', {
+      user: appState.sessionUser,
+      docNo: docNo,
+      approved: approved,
+      note: note,
+      confirmedItems: confirmedItems,
+      photos: selectedConfPhotos || []
+    });
+    if (!res || res.success === false) {
+      throw new Error((res && res.error) || 'Gagal menyimpan konfirmasi.');
+    }
+    const m = document.getElementById('modalInternalConf');
+    if (m) m.style.display = 'none';
+    alert(approved ? 'Konfirmasi lapangan sah & realisasi aktual tersimpan!' : 'Permintaan revisi dikirim kembali ke Vendor.');
+    if (typeof loadDashboard === 'function') await loadDashboard(true);
+  } catch (err) {
+    alert('Gagal menyimpan konfirmasi: ' + (err.message || err));
+  } finally {
+    if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
+  }
+}
 async function handleSaveMappingAp(e, docNo, existingVendorId) {
   e.preventDefault();
   if (!canManageMappingAp()) return alert('Akses ditolak: Hanya MASTER_HO dan Admin yang dapat melakukan Mapping AP.');
@@ -2305,6 +2378,10 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
+
+
+
 
 
 

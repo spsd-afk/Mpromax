@@ -116,3 +116,4 @@ function createNewOutlet(sessionUser, payload) {
   return { success: true, outletId: newId, namaOutlet: rowMap.Nama_Outlet };
 }
 
+

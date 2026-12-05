@@ -635,6 +635,7 @@ function confirmExecutionInternal(sessionUser, payload) {
   const headers = data[0].map(h => String(h).trim());
   const docIdx = headers.indexOf('DOCNO');
   const stIdx = headers.indexOf('Status_Alur');
+  const outIdx = headers.indexOf('Outlet_ID');
 
   let rowFound = -1;
   for (let i = 1; i < data.length; i++) {
@@ -646,10 +647,70 @@ function confirmExecutionInternal(sessionUser, payload) {
   if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
 
   const nextStatus = payload.approved ? 'COMPLETED' : 'READY EXECUTION';
-  if (payload.photos && payload.photos.length) {
-    saveActivityPhotos_('CONFIRMATION', sessionUser.userId, payload.photos);
+  const confPhotoUrls = (payload.photos && payload.photos.length)
+    ? saveActivityPhotos_('CONFIRMATION', sessionUser.userId, payload.photos)
+    : [];
+
+  // Perbarui realisasi aktual berdasarkan hasil verifikasi lapangan FPS di Detail_Item_SPSD
+  const confirmedItems = Array.isArray(payload.confirmedItems) ? payload.confirmedItems : [];
+  if (payload.approved && confirmedItems.length > 0) {
+    try {
+      const detSheet = getSheet_(SHEETS.DETAIL_ITEM);
+      const dVals = detSheet.getDataRange().getValues();
+      const dHead = dVals[0].map(h => String(h || '').trim());
+      const lineIdx = dHead.indexOf('Line_ID') >= 0 ? dHead.indexOf('Line_ID') : 0;
+      const docColIdx = dHead.indexOf('DOCNO') >= 0 ? dHead.indexOf('DOCNO') : 1;
+      const orderIdx = dHead.indexOf('Qty_Order') >= 0 ? dHead.indexOf('Qty_Order') : 8;
+      const pasangIdx = dHead.indexOf('Qty_Terpasang') >= 0 ? dHead.indexOf('Qty_Terpasang') : 9;
+      const sisaIdx = dHead.indexOf('Qty_Sisa') >= 0 ? dHead.indexOf('Qty_Sisa') : 11;
+
+      let confColIdx = dHead.indexOf('Qty_Konfirmasi');
+      if (confColIdx === -1) {
+        confColIdx = dHead.length;
+        detSheet.getRange(1, confColIdx + 1).setValue('Qty_Konfirmasi');
+      }
+
+      for (let r = 1; r < dVals.length; r++) {
+        if (String(dVals[r][docColIdx]).trim() !== docNo) continue;
+        const lId = String(dVals[r][lineIdx]).trim();
+        const match = confirmedItems.find(x => String(x.lineId || '').trim() === lId) || confirmedItems[r - 1];
+        if (match && match.qtyConfirm !== undefined && match.qtyConfirm !== '') {
+          const qOrder = Number(dVals[r][orderIdx] || 0);
+          const qConf = Math.max(0, Number(match.qtyConfirm || 0));
+          const qSisa = Math.max(0, qOrder - qConf);
+          detSheet.getRange(r + 1, pasangIdx + 1).setValue(qConf);
+          detSheet.getRange(r + 1, confColIdx + 1).setValue(qConf);
+          if (sisaIdx >= 0) detSheet.getRange(r + 1, sisaIdx + 1).setValue(qSisa);
+        }
+      }
+    } catch (_) {}
   }
+
   trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
+
+  // Catat riwayat konfirmasi FPS & URL foto ke Log_Execution_Confirm
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const logName = (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC) ? SHEETS.LOG_EXEC : 'Log_Execution_Confirm';
+    let logSheet = ss.getSheetByName(logName) || ss.getSheetByName('Log_Execution_Confirm');
+    if (!logSheet) {
+      logSheet = ss.insertSheet('Log_Execution_Confirm');
+      logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    }
+    const outCode = outIdx >= 0 ? String(data[rowFound - 1][outIdx] || '').trim() : '';
+    const actorId = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
+    logSheet.appendRow([
+      docNo + '-L' + logSheet.getLastRow(),
+      docNo,
+      outCode,
+      actorId,
+      'CONFIRMATION',
+      nextStatus + (payload.note ? ' (' + String(payload.note).trim() + ')' : ''),
+      Array.isArray(confPhotoUrls) ? confPhotoUrls.join(', ') : '',
+      new Date()
+    ]);
+  } catch (_) {}
+
   return { success: true, docNo: docNo, status: nextStatus };
 }
 
@@ -822,4 +883,6 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
+
 
