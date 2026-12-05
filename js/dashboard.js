@@ -184,23 +184,30 @@ function updateStats() {
 
   const homeEl = document.getElementById('viewHome');
   if (homeEl) {
-    const cards = homeEl.querySelectorAll('div');
-    cards.forEach(div => {
-      const txt = (div.textContent || '').replace(/\s+/g, ' ').trim();
-      if (div.children.length === 1 && div.firstElementChild?.tagName === 'DIV') {
-        const parent = div.parentElement;
-        if (parent && parent.children.length === 4) {
-          const idx = Array.from(parent.children).indexOf(div);
-          const numEl = div.querySelector('.font-black, .font-extrabold, .text-lg, .text-xl, .text-2xl') || div.children[0].children[1];
-          if (idx === 0 && numEl) numEl.textContent = String(totalOutlets);
-          if (idx === 1 && numEl) numEl.textContent = String(totalDealing);
-          if (idx === 2 && numEl) numEl.textContent = String(executedCount);
-          if (idx === 3 && numEl) numEl.textContent = String(completedCount);
-        }
+    const labelMap = [
+      { key: 'outlet', val: totalOutlets },
+      { key: 'dealing', val: totalDealing },
+      { key: 'execution', val: executedCount },
+      { key: 'confirm', val: completedCount }
+    ];
+
+    homeEl.querySelectorAll('div').forEach(el => {
+      if (el.children.length > 0) return;
+      const raw = (el.textContent || '').trim();
+      const low = raw.toLowerCase();
+
+      const matchedLabel = labelMap.find(m => low === m.key || low.startsWith(m.key + ' '));
+      if (matchedLabel && el.parentElement) {
+        const numNode = Array.from(el.parentElement.querySelectorAll('div, span, p, strong')).find(node => {
+          if (node === el || node.children.length > 0) return false;
+          const t = (node.textContent || '').trim();
+          return /^\d+$/.test(t) && !/^0[1-4]$/.test(t);
+        });
+        if (numNode) numNode.textContent = String(matchedLabel.val);
       }
-      if (/^Total Dokumen Aktif\b/i.test(txt)) {
-        const valEl = Array.from(div.querySelectorAll('div')).find(el => /^\d+$/.test((el.textContent || '').trim()));
-        if (valEl) valEl.textContent = String(totalDealing);
+
+      if (/total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw)) {
+        el.textContent = String(totalDealing);
       }
     });
 
@@ -322,6 +329,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
