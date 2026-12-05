@@ -107,6 +107,7 @@ function saveActivityPhotos_(aktivitas, actorId, photosArray) {
   const folderKeyMap = {
     OUTLET: 'FOLDER_OUTLET_ID',
     DEALING: 'FOLDER_DEALING_ID',
+    EXECUTION: (PropertiesService.getScriptProperties().getProperty('FOLDER_PEMASANGAN_ID') || PropertiesService.getScriptProperties().getProperty('FOLDER_EXECUTION_ID') || getProp_('FOLDER_DEALING_ID')),
     EXEC: 'FOLDER_EXECUTION_ID',
     CONF: 'FOLDER_CONFIRMATION_ID'
   };
@@ -158,3 +159,5 @@ function getInitialMasterData() {
     }))
   };
 }
+
+

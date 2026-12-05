@@ -1,4 +1,18 @@
-﻿function getNormalizedUserRole() {
+﻿function forceUnlockScreen() {
+  ['modalOutletDetail', 'modalVendorExec', 'modalAction', 'modalOutlet', 'modalSpsd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && (el.classList.contains('hidden') || el.style.display === 'none')) {
+      el.classList.add('hidden');
+      el.style.display = 'none';
+      el.style.pointerEvents = 'none';
+    }
+  });
+  if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
+  document.body.style.overflow = '';
+  document.body.style.pointerEvents = 'auto';
+}
+window.addEventListener('pageshow', forceUnlockScreen);
+function getNormalizedUserRole() {
   const u = appState.sessionUser || {};
   return String(u.role || u.userType || u.jabatan || '').trim().toUpperCase();
 }
@@ -253,14 +267,14 @@ function showOutletSuccessModal(info) {
   `;
 
   modal.classList.remove('hidden');
-  modal.style.display = 'flex';
+  modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
 function closeOutletSuccessModal(switchToHome = false) {
   const modal = document.getElementById('modalOutletSuccess');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = 'none';
+    modal.style.display = 'none'; modal.style.pointerEvents = 'none'; forceUnlockScreen();
   }
   if (switchToHome && typeof switchBottomTab === 'function') {
     switchBottomTab('HOME');
@@ -575,7 +589,7 @@ function openNewOutletModal() {
   if (tInp) tInp.value = '';
   if (tDisp) { tDisp.textContent = 'Pilih Tipe Outlet...'; tDisp.className = 'font-semibold text-slate-400 truncate'; }
   modal.classList.remove('hidden');
-  modal.style.display = 'flex';
+  modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
   renderOutletPhotoPreviews();
   captureOutletGps(true);
 }
@@ -584,7 +598,7 @@ function closeOutletModal() {
   const modal = document.getElementById('modalOutlet');
   if (!modal) return;
   modal.classList.add('hidden');
-  modal.style.display = 'none';
+  modal.style.display = 'none'; modal.style.pointerEvents = 'none'; forceUnlockScreen();
 }
 
 function setFieldVal(id, val, forceOverwrite) {
@@ -934,7 +948,7 @@ function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
   if (modal) {
     modal.classList.add('hidden');
-    modal.style.display = 'none';
+    modal.style.display = 'none'; modal.style.pointerEvents = 'none'; forceUnlockScreen();
   }
   if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
   if (typeof renderOutletCards === 'function') renderOutletCards();
@@ -1270,12 +1284,12 @@ function openDealingModalForOutlet(outletId) {
   renderDealingItemRows();
 
   modal.classList.remove('hidden');
-  modal.style.display = 'flex';
+  modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
 function closeDealingModal() {
   const modal = document.getElementById('modalDealing');
-  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
+  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; modal.style.pointerEvents = 'none'; forceUnlockScreen(); }
 }
 
 async function handleSubmitSpsd(e) {
@@ -1713,7 +1727,7 @@ function openVendorExecutionModal(trx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700">03. Eksekusi Lapangan Vendor</span>
           <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
         </div>
-        <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
       </div>
 
       <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
@@ -1736,7 +1750,7 @@ function openVendorExecutionModal(trx) {
           Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mencetak SPSD atau menunggu status siap eksekusi.
         </div>
         <div>
-          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
+          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
         </div>
       ` : `
         <form onsubmit="handleSubmitVendorExec(event, '${trx.DOCNO}')" class="space-y-3">
@@ -1760,7 +1774,7 @@ function openVendorExecutionModal(trx) {
           </div>
 
           <div class="pt-2 flex gap-2">
-            <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+            <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
             <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-lg">Kirim Laporan Eksekusi</button>
           </div>
         </form>
@@ -1989,6 +2003,7 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
 
 
