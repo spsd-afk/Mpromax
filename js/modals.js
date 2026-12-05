@@ -932,7 +932,13 @@ function openOutletDetailModal(outletId) {
 
 function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
-  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+  if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
+  if (typeof renderOutletCards === 'function') renderOutletCards();
+  if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
 }
 
 function ensureDealingModalDom() {
@@ -1977,5 +1983,6 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
 
