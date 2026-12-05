@@ -152,212 +152,221 @@ function getEffectiveOutletsWithDeals() {
 }
 
 function updateStats() {
-  const trxList = Array.isArray(appState.dashboardCache?.transaksi) ? appState.dashboardCache.transaksi : [];
-  const outletList = Array.isArray(appState.outletList) ? appState.outletList : [];
+  try {
+    const state = (typeof appState !== "undefined" && appState) ? appState : {};
+    const trxList = Array.isArray(state.dashboardCache?.transaksi)
+      ? state.dashboardCache.transaksi
+      : (Array.isArray(window.transaksiList) ? window.transaksiList : []);
+    const outletList = (typeof outletList !== "undefined" && Array.isArray(outletList))
+      ? outletList
+      : (Array.isArray(state.outletList) ? state.outletList : []);
 
-  const bodyText = (document.body?.innerText || '').toUpperCase();
-  const hasVendorBadge = Array.from(document.querySelectorAll('span, div, p, small')).some(el => {
-    if (el.children.length > 0) return false;
-    return /^(VENDOR|MITRA_VENDOR|PARTNER_VENDOR)$/.test((el.textContent || '').trim().toUpperCase());
-  });
-
-  const roleStr = String(
-    appState.currentUser?.role ||
-    appState.currentUser?.tipe ||
-    appState.user?.role ||
-    appState.userRole ||
-    appState.role ||
-    appState.loginRole ||
-    appState.session?.role ||
-    ''
-  ).toUpperCase();
-
-  const isVendorMode =
-    roleStr.includes('VENDOR') ||
-    hasVendorBadge ||
-    Boolean(document.getElementById('viewVendor')) ||
-    Boolean(document.getElementById('vendorDashboard')) ||
-    /\bVENDOR\b/.test(bodyText);
-
-  const vendorId = String(
-    appState.currentUser?.vendorId ||
-    appState.currentUser?.idVendor ||
-    appState.currentUser?.id ||
-    appState.user?.vendorId ||
-    appState.vendorId ||
-    ''
-  ).trim().toLowerCase();
-
-  const scopedTrx = isVendorMode && vendorId
-    ? trxList.filter(t => {
-        const owner = String(
-          t.ID_Vendor || t.Id_Vendor || t.Vendor_ID || t.vendorId || t.idVendor || t.Vendor || ''
-        ).trim().toLowerCase();
-        return !owner || owner === vendorId;
-      })
-    : trxList;
-
-  const activeTrx = scopedTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() !== 'CANCELLED');
-
-  const outletIdsFromTrx = new Set(
-    activeTrx
-      .map(t => String(t.ID_Outlet || t.Id_Outlet || t.Outlet_ID || t.outletId || t.Nama_Outlet || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
-  const totalOutlets = outletList.length > 0 ? outletList.length : outletIdsFromTrx.size;
-  const totalDealing = activeTrx.length;
-
-  const isMapped = (t) => {
-    const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || '').trim();
-    const st = String(t.Status_Alur || t.status || '').toUpperCase();
-    return Boolean(ap) || st.includes('EXECUTION') || st.includes('READY') || st.includes('KONFIRMASI') || st.includes('COMPLETED');
-  };
-
-  const mappedCount = activeTrx.filter(isMapped).length;
-  const pendingMapCount = Math.max(0, totalDealing - mappedCount);
-
-  const isExecuted = (t) => {
-    const st = String(t.Status_Alur || t.status || '').toUpperCase();
-    return st.includes('KONFIRMASI') || st.includes('COMPLETED');
-  };
-
-  const executedCount = activeTrx.filter(isExecuted).length;
-  const pendingExecCount = Math.max(0, mappedCount - executedCount);
-
-  const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
-  const pendingConfCount = Math.max(0, executedCount - completedCount);
-
-  const pillHtml = (count) => `
-    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1">
-      Pending: <strong class="font-bold ml-1">${count}</strong>
-    </span>
-  `;
-
-  const applyToRoot = (rootEl) => {
-    if (!rootEl) return;
-
-    rootEl.querySelectorAll('div, span').forEach(el => {
-      const t = (el.textContent || '').trim();
-      if (/^0[1-4]$/.test(t) && el.children.length === 0 && !el.closest('header, nav')) {
-        const card = el.closest('[class*="rounded"]') || el.parentElement;
-        if (card && card.parentElement && card.parentElement.children.length === 4) {
-          card.parentElement.style.display = 'none';
-        } else if (card) {
-          card.style.display = 'none';
-        }
-      }
+    const bodyText = (document.body?.innerText || "").toUpperCase();
+    const hasVendorBadge = Array.from(document.querySelectorAll("span, div, p, small")).some(el => {
+      if (el.children.length > 0) return false;
+      return /^(VENDOR|MITRA_VENDOR|PARTNER_VENDOR)$/.test((el.textContent || "").trim().toUpperCase());
     });
 
-    rootEl.querySelectorAll('div').forEach(el => {
-      if (el.closest('header, nav')) return;
-      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-      if (txt.includes('akses cepat lapangan') && el.children.length <= 6) {
-        const box = el.closest('section, div[id], div.px-4, div.mt-4') || el.parentElement;
-        if (box) box.style.display = 'none';
-      }
-    });
+    const roleStr = String(
+      state.currentUser?.role ||
+      state.currentUser?.tipe ||
+      state.user?.role ||
+      state.userRole ||
+      state.role ||
+      state.loginRole ||
+      state.session?.role ||
+      ""
+    ).toUpperCase();
 
-    const activeDocTitle = Array.from(rootEl.querySelectorAll('div, span, p, a, button')).find(el =>
-      el.children.length === 0 && /^(total dokumen aktif|lihat semua)$/i.test((el.textContent || '').trim())
+    const isVendorMode =
+      roleStr.includes("VENDOR") ||
+      hasVendorBadge ||
+      Boolean(document.getElementById("viewVendor")) ||
+      Boolean(document.getElementById("vendorDashboard")) ||
+      /\bVENDOR\b/.test(bodyText);
+
+    const vendorId = String(
+      state.currentUser?.vendorId ||
+      state.currentUser?.idVendor ||
+      state.currentUser?.id ||
+      state.user?.vendorId ||
+      state.vendorId ||
+      ""
+    ).trim().toLowerCase();
+
+    const scopedTrx = isVendorMode && vendorId
+      ? trxList.filter(t => {
+          const owner = String(
+            t.ID_Vendor || t.Id_Vendor || t.Vendor_ID || t.vendorId || t.idVendor || t.Vendor || ""
+          ).trim().toLowerCase();
+          return !owner || owner === vendorId;
+        })
+      : trxList;
+
+    const activeTrx = scopedTrx.filter(t => String(t.Status_Alur || t.status || "").toUpperCase() !== "CANCELLED");
+
+    const outletIdsFromTrx = new Set(
+      activeTrx
+        .map(t => String(t.ID_Outlet || t.Id_Outlet || t.Outlet_ID || t.outletId || t.Nama_Outlet || "").trim().toLowerCase())
+        .filter(Boolean)
     );
-    if (activeDocTitle) {
-      const topRow = activeDocTitle.closest('.flex, .grid, [class*="justify-between"]') || activeDocTitle.parentElement;
-      if (topRow) topRow.style.display = 'none';
-    }
+    const totalOutlets = outletList.length > 0 ? outletList.length : outletIdsFromTrx.size;
+    const totalDealing = activeTrx.length;
 
-    const mappedBetween = rootEl.querySelector('[data-mapped-between="1"]');
-    if (mappedBetween) mappedBetween.remove();
+    const isMapped = (t) => {
+      const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || "").trim();
+      const st = String(t.Status_Alur || t.status || "").toUpperCase();
+      return Boolean(ap) || st.includes("EXECUTION") || st.includes("READY") || st.includes("KONFIRMASI") || st.includes("COMPLETED");
+    };
 
-    const sampleLabel = Array.from(rootEl.querySelectorAll('div, span, p')).find(el => {
-      if (el.children.length > 0 || el.closest('header, nav')) return false;
-      const t = (el.textContent || '').trim().toLowerCase();
-      return t === 'outlet' || t === 'dealing' || t === 'mapping' || t === 'execution' || t === 'confirm';
-    });
+    const mappedCount = activeTrx.filter(isMapped).length;
+    const pendingMapCount = Math.max(0, totalDealing - mappedCount);
 
-    if (sampleLabel) {
-      const statGrid = sampleLabel.closest('.grid, [class*="grid-cols"]');
-      if (statGrid) {
-        statGrid.setAttribute('data-stats-managed', '1');
-        const isVendorContainer = isVendorMode || Boolean(rootEl.closest('#viewVendor, #vendorDashboard'));
+    const isExecuted = (t) => {
+      const st = String(t.Status_Alur || t.status || "").toUpperCase();
+      return st.includes("KONFIRMASI") || st.includes("COMPLETED");
+    };
 
-        if (isVendorContainer) {
-          statGrid.className = 'grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2';
-          statGrid.innerHTML = `
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
-              ${pillHtml(pendingMapCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Execution</div>
-              ${pillHtml(pendingExecCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
-              ${pillHtml(pendingConfCount)}
-            </div>
-          `;
-        } else {
-          statGrid.className = 'grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2';
-          statGrid.innerHTML = `
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
-              ${pillHtml(pendingMapCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Execution</div>
-              ${pillHtml(pendingExecCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
-              ${pillHtml(pendingConfCount)}
-            </div>
-          `;
+    const executedCount = activeTrx.filter(isExecuted).length;
+    const pendingExecCount = Math.max(0, mappedCount - executedCount);
+
+    const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || "").toUpperCase() === "COMPLETED").length;
+    const pendingConfCount = Math.max(0, executedCount - completedCount);
+
+    const pillHtml = (count) => `
+      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1">
+        Pending: <strong class="font-bold ml-1">${count}</strong>
+      </span>
+    `;
+
+    const applyToRoot = (rootEl) => {
+      if (!rootEl) return;
+
+      rootEl.querySelectorAll("div, span").forEach(el => {
+        const t = (el.textContent || "").trim();
+        if (/^0[1-4]$/.test(t) && el.children.length === 0 && !el.closest("header, nav")) {
+          const card = el.closest("[class*='rounded']") || el.parentElement;
+          if (card && card.parentElement && card.parentElement.children.length === 4) {
+            card.parentElement.style.display = "none";
+          } else if (card) {
+            card.style.display = "none";
+          }
+        }
+      });
+
+      rootEl.querySelectorAll("div").forEach(el => {
+        if (el.closest("header, nav")) return;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (txt.includes("akses cepat lapangan") && el.children.length <= 6) {
+          const box = el.closest("section, div[id], div.px-4, div.mt-4") || el.parentElement;
+          if (box) box.style.display = "none";
+        }
+      });
+
+      const activeDocTitle = Array.from(rootEl.querySelectorAll("div, span, p, a, button")).find(el =>
+        el.children.length === 0 && /^(total dokumen aktif|lihat semua)$/i.test((el.textContent || "").trim())
+      );
+      if (activeDocTitle) {
+        const topRow = activeDocTitle.closest(".flex, .grid, [class*='justify-between']") || activeDocTitle.parentElement;
+        if (topRow) topRow.style.display = "none";
+      }
+
+      const mappedBetween = rootEl.querySelector("[data-mapped-between='1']");
+      if (mappedBetween) mappedBetween.remove();
+
+      const sampleLabel = Array.from(rootEl.querySelectorAll("div, span, p")).find(el => {
+        if (el.children.length > 0 || el.closest("header, nav")) return false;
+        const t = (el.textContent || "").trim().toLowerCase();
+        return t === "outlet" || t === "dealing" || t === "mapping" || t === "execution" || t === "confirm";
+      });
+
+      if (sampleLabel) {
+        const statGrid = sampleLabel.closest(".grid, [class*='grid-cols']");
+        if (statGrid) {
+          statGrid.setAttribute("data-stats-managed", "1");
+          const isVendorContainer = isVendorMode || Boolean(rootEl.closest("#viewVendor, #vendorDashboard"));
+
+          if (isVendorContainer) {
+            statGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2";
+            statGrid.innerHTML = `
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
+                ${pillHtml(pendingMapCount)}
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Execution</div>
+                ${pillHtml(pendingExecCount)}
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
+                ${pillHtml(pendingConfCount)}
+              </div>
+            `;
+          } else {
+            statGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2";
+            statGrid.innerHTML = `
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
+                ${pillHtml(pendingMapCount)}
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Execution</div>
+                ${pillHtml(pendingExecCount)}
+              </div>
+              <div class="px-1 flex flex-col items-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
+                ${pillHtml(pendingConfCount)}
+              </div>
+            `;
+          }
         }
       }
+    };
+
+    const containers = [
+      document.getElementById("viewHome"),
+      document.getElementById("viewVendor"),
+      document.getElementById("vendorDashboard"),
+      document.getElementById("app"),
+      document.body
+    ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
+
+    containers.forEach(applyToRoot);
+
+    if (!window.__statsGuardInstalled && document.body) {
+      window.__statsGuardInstalled = true;
+      let guardTimer = null;
+      const obs = new MutationObserver(() => {
+        const hasOutletInVendor = isVendorMode && Array.from(document.querySelectorAll("div, span, p")).some(
+          el => el.children.length === 0 && (el.textContent || "").trim().toLowerCase() === "outlet"
+        );
+        if (hasOutletInVendor) {
+          clearTimeout(guardTimer);
+          guardTimer = setTimeout(() => updateStats(), 50);
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
     }
-  };
-
-  const containers = [
-    document.getElementById('viewHome'),
-    document.getElementById('viewVendor'),
-    document.getElementById('vendorDashboard'),
-    document.getElementById('app'),
-    document.body
-  ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
-
-  containers.forEach(applyToRoot);
-
-  if (!window.__statsGuardInstalled && document.body) {
-    window.__statsGuardInstalled = true;
-    let guardTimer = null;
-    const obs = new MutationObserver(() => {
-      const hasOutletInVendor = isVendorMode && Array.from(document.querySelectorAll('div, span, p')).some(
-        el => el.children.length === 0 && (el.textContent || '').trim().toLowerCase() === 'outlet'
-      );
-      if (hasOutletInVendor) {
-        clearTimeout(guardTimer);
-        guardTimer = setTimeout(() => updateStats(), 30);
-      }
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
+  } catch (err) {
+    console.warn("updateStats guard:", err);
   }
 }
 function selectStageFilter(stage) {
@@ -461,6 +470,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
