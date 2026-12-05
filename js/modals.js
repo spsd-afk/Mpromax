@@ -269,7 +269,7 @@ function showOutletSuccessModal(info) {
     </div>
   `;
 
-  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
@@ -591,7 +591,7 @@ function openNewOutletModal() {
   const tDisp = document.getElementById('outTipeDisplay');
   if (tInp) tInp.value = '';
   if (tDisp) { tDisp.textContent = 'Pilih Tipe Outlet...'; tDisp.className = 'font-semibold text-slate-400 truncate'; }
-  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
   renderOutletPhotoPreviews();
   captureOutletGps(true);
@@ -862,6 +862,7 @@ function resolveVendorDisplayName(vendorId) {
 }
 
 function openOutletDetailModal(outletId) {
+  forceUnlockScreen();
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
   if (!outlet) return alert('Data outlet tidak ditemukan.');
@@ -900,10 +901,20 @@ function openOutletDetailModal(outletId) {
             <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
               <span class="text-[10px] text-slate-500 truncate">Vendor: <strong class="text-slate-700">${vendorDisplay}</strong></span>
               <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
-                ${isVendor ? '' : `<button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">🖨️ Cetak SPSD</button>`}
-                <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl ${isVendor ? 'bg-purple-700 hover:bg-purple-800' : 'bg-slate-900 hover:bg-slate-800'} text-white text-[11px] font-semibold shrink-0">
-                  ${isVendor ? 'Eksekusi Lapangan' : 'Pilih & Proses'}
-                </button>
+                ${(() => {
+                  const stUpper = String(status || '').toUpperCase();
+                  const isDoneExec = ['MENUNGGU KONFIRMASI', 'SELESAI', 'DONE', 'TERPASANG', 'EXECUTED'].includes(stUpper);
+                  if (isVendor) {
+                    if (isDoneExec) {
+                      return `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shrink-0 shadow-sm">🖨️ Cetak Bukti Eksekusi</button>`;
+                    }
+                    return `<button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-semibold shrink-0">Eksekusi Lapangan</button>`;
+                  }
+                  return `
+                    <button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">🖨️ Cetak SPSD</button>
+                    <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">Pilih & Proses</button>
+                  `;
+                })()}
               </div> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
             </div>
           </div>`;
@@ -949,6 +960,7 @@ function openOutletDetailModal(outletId) {
 
 function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
+  if (modal) { modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto'; }
   if (modal) {
     modal.classList.add('hidden');
     modal.style.display = 'none';
@@ -1286,7 +1298,7 @@ function openDealingModalForOutlet(outletId) {
   renderDealingPhotoPreviews();
   renderDealingItemRows();
 
-  modal.classList.remove('hidden'); modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto';
   modal.style.display = 'flex'; modal.style.pointerEvents = 'auto';
 }
 
@@ -2012,3 +2024,151 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
 
 
 
+
+
+function printVendorExecutionDocument(docNo) {
+  const allTrx = (typeof appState !== 'undefined' && Array.isArray(appState.transaksiList)) ? appState.transaksiList : [];
+  const trx = allTrx.find(t => String(t.DOCNO || t.docNo || '').trim() === String(docNo || '').trim());
+  if (!trx) return alert('Data dokumen eksekusi tidak ditemukan.');
+
+  const outlets = (typeof appState !== 'undefined' && Array.isArray(appState.outletList)) ? appState.outletList : [];
+  const outlet = outlets.find(o => String(o.Outlet_ID || '').trim() === String(trx.Outlet_ID || '').trim()) || {};
+
+  const vendorLabel = typeof resolveVendorDisplayName === 'function'
+    ? resolveVendorDisplayName(trx.Vendor_ID)
+    : (trx.Vendor_ID || (appState.sessionUser && appState.sessionUser.name) || '-');
+
+  const items = Array.isArray(trx.items) ? trx.items : [];
+  const itemRows = items.length
+    ? items.map((it, idx) => {
+        const kat = String(it.Kategori || it.kategori || '-').toUpperCase();
+        const nama = it.Nama_Item || it.namaItem || '-';
+        const sat = String(it.Satuan || it.satuan || 'PCS').toUpperCase();
+        const qtyOrder = Number(it.Qty_Order ?? it.qty ?? 0);
+        const qtyReal = Number(it.Qty_Terpasang ?? it.Qty_Realisasi ?? qtyOrder);
+        const isFresh = kat.includes('FRESH MONEY') || sat === 'RUPIAH' || String(nama).toUpperCase().includes('FRESH MONEY');
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${kat}</td>
+            <td><strong>${nama}</strong></td>
+            <td style="text-align:right;">${isFresh ? 'Rp ' + qtyOrder.toLocaleString('id-ID') : qtyOrder + ' ' + sat}</td>
+            <td style="text-align:right; font-weight:bold; color:#065f46;">${isFresh ? 'Rp ' + qtyReal.toLocaleString('id-ID') : qtyReal + ' ' + sat}</td>
+          </tr>`;
+      }).join('')
+    : '<tr><td colspan="5" style="text-align:center;">Tidak ada rincian item</td></tr>';
+
+  // Kumpulkan seluruh URL foto bukti eksekusi / pemasangan dari kolom foto yang tersedia
+  const photoUrls = [];
+  Object.keys(trx).forEach(k => {
+    const kl = k.toLowerCase();
+    const val = String(trx[k] || '').trim();
+    if ((kl.includes('foto') || kl.includes('photo')) && !kl.includes('dealing') && val.startsWith('http')) {
+      val.split(/[\s,;|]+/).forEach(u => {
+        if (u.startsWith('http') && !photoUrls.includes(u)) photoUrls.push(u);
+      });
+    }
+  });
+
+  const photosHtml = photoUrls.length
+    ? `<div style="margin-top:14px;">
+        <div style="font-weight:bold; font-size:12px; margin-bottom:6px; border-bottom:1px solid #cbd5e1; padding-bottom:4px;">LAMPIRAN FOTO BUKTI EKSEKUSI LAPANGAN (${photoUrls.length} FOTO)</div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+          ${photoUrls.map((u, i) => `
+            <div style="border:1px solid #cbd5e1; padding:4px; border-radius:4px; text-align:center;">
+              <img src="${u}" style="width:100%; height:135px; object-fit:cover; display:block;" onerror="this.style.display='none'">
+              <div style="font-size:10px; color:#475569; margin-top:3px;">Foto Bukti #${i + 1}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>`
+    : `<div style="margin-top:14px; padding:10px; border:1px dashed #94a3b8; font-size:11px; color:#475569;">Dokumentasi foto tersimpan di arsip digital sistem MPromax (${trx.DOCNO}).</div>`;
+
+  const tglCetak = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+  const win = window.open('', '_blank');
+  if (!win) return alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak bukti eksekusi.');
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Bukti Eksekusi Vendor - ${trx.DOCNO}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 12px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; }
+        .title { font-size: 16px; font-weight: bold; letter-spacing: 0.5px; }
+        .subtitle { font-size: 11px; color: #475569; margin-top: 2px; }
+        .badge { border: 1.5px solid #065f46; color: #065f46; padding: 4px 10px; font-weight: bold; font-size: 11px; border-radius: 4px; }
+        table.info { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+        table.info td { padding: 4px 6px; vertical-align: top; }
+        table.grid { width: 100%; border-collapse: collapse; margin-top: 6px; }
+        table.grid th, table.grid td { border: 1px solid #94a3b8; padding: 6px 8px; font-size: 11px; }
+        table.grid th { background: #f1f5f9; text-align: left; }
+        .sign-box { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 28px; text-align: center; }
+        .sign-line { border-top: 1px solid #0f172a; margin-top: 55px; padding-top: 4px; font-weight: bold; }
+        @media print { .no-print { display: none; } body { margin: 10px; } }
+      </style>
+    </head>
+    <body>
+      <div class="no-print" style="margin-bottom:12px; text-align:right;">
+        <button onclick="window.print()" style="padding:8px 16px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">🖨️ Cetak / Simpan PDF</button>
+      </div>
+      <div class="header">
+        <div>
+          <div class="title">BERITA ACARA & BUKTI EKSEKUSI LAPANGAN (VENDOR)</div>
+          <div class="subtitle">Dokumen Pegangan Pelaksana & Lampiran Klaim Penagihan</div>
+        </div>
+        <div class="badge">STATUS: ${trx.Status_Alur || 'TEREKSEKUSI'}</div>
+      </div>
+
+      <table class="info">
+        <tr>
+          <td width="18%"><strong>No. Dokumen SPSD</strong></td><td width="32%">: ${trx.DOCNO || '-'}</td>
+          <td width="18%"><strong>Pelaksana / Vendor</strong></td><td width="32%">: ${vendorLabel}</td>
+        </tr>
+        <tr>
+          <td><strong>Kode & Nama Outlet</strong></td><td>: ${trx.Outlet_ID || '-'} - ${outlet.Nama_Outlet || trx.Nama_Outlet || '-'}</td>
+          <td><strong>No. Action Proposal</strong></td><td>: ${trx.No_Action_Proposal || '-'}</td>
+        </tr>
+        <tr>
+          <td><strong>Alamat Outlet</strong></td><td>: ${outlet.Alamat_Lengkap || '-'}</td>
+          <td><strong>Brand / Program</strong></td><td>: ${trx.Brand || '-'} / ${trx.Jenis_Program || '-'}</td>
+        </tr>
+        <tr>
+          <td><strong>PIC / Kontak Outlet</strong></td><td>: ${outlet.PIC_Name || '-'} (${outlet.Contact_Person || '-'})</td>
+          <td><strong>Tanggal Cetak Bukti</strong></td><td>: ${tglCetak}</td>
+        </tr>
+      </table>
+
+      <div style="font-weight:bold; font-size:12px; margin-bottom:4px;">RINCIAN REALISASI PEMASANGAN / PENYERAHAN</div>
+      <table class="grid">
+        <thead>
+          <tr>
+            <th width="6%" style="text-align:center;">No</th>
+            <th width="20%">Kategori</th>
+            <th width="34%">Nama Item / Kompensasi</th>
+            <th width="20%" style="text-align:right;">Target Order</th>
+            <th width="20%" style="text-align:right;">Realisasi Terpasang</th>
+          </tr>
+        </thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+
+      ${photosHtml}
+
+      <div class="sign-box">
+        <div>
+          <div>Dilaksanakan Oleh (Vendor Lapangan),</div>
+          <div class="sign-line">${vendorLabel}</div>
+        </div>
+        <div>
+          <div>Mengetahui & Menerima (Pihak Outlet),</div>
+          <div class="sign-line">${outlet.PIC_Name || 'Pemilik / PIC Outlet'}</div>
+        </div>
+      </div>
+    </body>
+    </html>
+  `);
+  win.document.close();
+}
