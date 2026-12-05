@@ -75,7 +75,7 @@ function renderTransaksiCards() {
     container.innerHTML = `
       <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
         <div class="text-xs font-semibold text-slate-500">Belum ada dokumen ditemukan</div>
-        <p class="text-[11px] text-slate-400 mt-1">Tekan tombol + di bawah untuk registrasi outlet baru.</p>
+        <p class="text-[11px] text-slate-400 mt-1">Belum ada dokumen tugas untuk akun Anda saat ini.</p>
       </div>`;
     return;
   }
@@ -132,3 +132,4 @@ function renderOutletCards() {
     </div>
   `).join('');
 }
+

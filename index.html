@@ -177,7 +177,7 @@
             <h2 class="font-bold text-base">Daftar Outlet Terdaftar</h2>
             <p class="text-[11px] text-red-200">Cakupan wilayah kerja Anda</p>
           </div>
-          <button onclick="openNewOutletModal()" class="px-3 py-1.5 bg-white text-red-800 font-bold text-xs rounded-xl shadow">+ Baru</button>
+          <button id="btnOutletTabNew" onclick="openNewOutletModal()" class="px-3 py-1.5 bg-white text-red-800 font-bold text-xs rounded-xl shadow">+ Baru</button>
         </header>
         <div id="outletListContainer" class="p-4 space-y-2.5"></div>
       </div>
@@ -228,7 +228,7 @@
           <span class="text-[10px] font-semibold">Dokumen</span>
         </button>
 
-        <button onclick="openNewOutletModal()" class="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-red-600 to-red-800 text-white shadow-lg shadow-red-900/30 flex items-center justify-center border-4 border-slate-50 active:scale-95 transition">
+        <button id="navFabAdd" onclick="openNewOutletModal()" class="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-red-600 to-red-800 text-white shadow-lg shadow-red-900/30 flex items-center justify-center border-4 border-slate-50 active:scale-95 transition">
           <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
 
@@ -265,3 +265,4 @@
   <script src="js/modals.js"></script>
 </body>
 </html>
+

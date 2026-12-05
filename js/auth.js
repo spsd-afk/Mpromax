@@ -25,14 +25,21 @@
   }
 }
 
+function isVendorUser() {
+  const u = appState.sessionUser || {};
+  return String(u.userType || '').toUpperCase() === 'VENDOR' || String(u.role || '').toUpperCase() === 'VENDOR';
+}
+
 function enterApp() {
   const user = appState.sessionUser;
+  const isVendor = isVendorUser();
+
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('appScreen').classList.remove('hidden');
 
   const displayName = user.nama || user.userId || user.id;
   const displayId = user.userId || user.id || '-';
-  const role = user.role || user.userType || 'USER';
+  const role = isVendor ? 'VENDOR' : (user.role || user.userType || 'INTERNAL');
 
   document.getElementById('lblUserName').textContent = displayName;
   document.getElementById('badgeRole').textContent = role;
@@ -42,13 +49,16 @@ function enterApp() {
   document.getElementById('accName').textContent = displayName;
   document.getElementById('accId').textContent = `ID: ${displayId}`;
   document.getElementById('accRole').textContent = role;
-  document.getElementById('accNfpm').textContent = user.nfpmId || 'ALL';
-  document.getElementById('accGrfpm').textContent = user.grfpmId || 'ALL';
-  document.getElementById('accRfpm').textContent = user.rfpmId || 'ALL';
+  document.getElementById('accNfpm').textContent = user.nfpmId || '-';
+  document.getElementById('accGrfpm').textContent = user.grfpmId || '-';
+  document.getElementById('accRfpm').textContent = user.rfpmId || '-';
 
-  if (role.toUpperCase() === 'VENDOR') {
-    document.getElementById('btnQuickOutlet').classList.add('opacity-40', 'pointer-events-none');
-  }
+  // Sembunyikan fitur registrasi & tab Outlet khusus untuk Vendor
+  ['btnQuickOutlet', 'navFabAdd', 'navOutlets', 'btnOutletTabNew'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', isVendor);
+  });
+
   loadDashboardData();
 }
 
