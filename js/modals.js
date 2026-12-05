@@ -29,7 +29,7 @@ function captureOutletGps() {
       lngInp.value = pos.coords.longitude.toFixed(6);
       if (statusEl) statusEl.textContent = `Terkunci (akurasi ±${Math.round(pos.coords.accuracy)}m)`;
     },
-    (err) => {
+    () => {
       if (statusEl) statusEl.textContent = 'Gagal membaca GPS. Pastikan izin lokasi aktif.';
     },
     { enableHighAccuracy: true, timeout: 10000 }
@@ -104,7 +104,6 @@ function openActionModal(trxId, status) {
   alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
 
-// Render ulang isi modalOutlet agar memiliki seluruh field sesuai 02_Auth_Outlet.js
 window.addEventListener('DOMContentLoaded', () => {
   const modalOutlet = document.getElementById('modalOutlet');
   if (!modalOutlet) return;
@@ -120,22 +119,23 @@ window.addEventListener('DOMContentLoaded', () => {
       </div>
 
       <form onsubmit="handleCreateOutlet(event)" class="space-y-3.5 mt-4 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Nama Outlet *</label>
-          <input id="outNama" type="text" required placeholder="Contoh: TOKO MAJU JAYA" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Tipe Outlet *</label>
-          <select id="outTipe" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-rose-500">
-            <option value="">-- Pilih Tipe Outlet --</option>
-            <option value="GT - GROSIR">GT - Grosir</option>
-            <option value="GT - SEMI GROSIR">GT - Semi Grosir</option>
-            <option value="GT - RETAIL / WARUNG">GT - Retail / Warung</option>
-            <option value="MTI - MINIMARKET LOKAL">MTI - Minimarket Lokal</option>
-            <option value="KANTIN / HOREKA">Kantin / Horeka</option>
-            <option value="LAINNYA">Lainnya</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nama Outlet *</label>
+            <input id="outNama" type="text" required placeholder="TOKO MAJU JAYA" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipe Outlet *</label>
+            <select id="outTipe" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-rose-500">
+              <option value="">-- Pilih Tipe --</option>
+              <option value="GT - GROSIR">GT - Grosir</option>
+              <option value="GT - SEMI GROSIR">GT - Semi Grosir</option>
+              <option value="GT - RETAIL / WARUNG">GT - Retail / Warung</option>
+              <option value="MTI - MINIMARKET LOKAL">MTI - Minimarket Lokal</option>
+              <option value="KANTIN / HOREKA">Kantin / Horeka</option>
+              <option value="LAINNYA">Lainnya</option>
+            </select>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -179,7 +179,7 @@ window.addEventListener('DOMContentLoaded', () => {
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div class="flex items-center justify-between">
             <span class="font-bold text-slate-700">Koordinat GPS Outlet</span>
-            <button type="button" onclick="captureOutletGps()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Ambil Ulang GPS</button>
+            <button type="button" onclick="captureOutletGps()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Ambil Lokasi Sekarang</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <input id="outLat" type="text" required readonly placeholder="Latitude" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600">
