@@ -39,9 +39,16 @@ async function loadDashboardData(silent = false) {
   if (!silent) setLoading(true, 'Sinkronisasi data...');
   try {
     const res = await callGasApi('getDashboard', { user: appState.sessionUser });
-    appState.dashboardCache.transaksi = Array.isArray(res.transaksi) ? res.transaksi : (Array.isArray(res.data) ? res.data : []);
-    appState.catalogs = res.catalogs || {};
-    appState.outletList = Array.isArray(res.outlets) ? res.outlets : [];
+    if (Array.isArray(res.transaksi)) {
+      appState.dashboardCache.transaksi = res.transaksi;
+    }
+    if (res.catalogs && Object.keys(res.catalogs).length > 0) {
+      appState.catalogs = res.catalogs;
+    }
+    // Pertahankan daftar outlet jika server mengirim array valid
+    if (Array.isArray(res.outlets)) {
+      appState.outletList = res.outlets;
+    }
 
     try {
       localStorage.setItem(cacheKey, JSON.stringify({
@@ -70,29 +77,26 @@ function getTrxStageCategory(item) {
 
 function getEffectiveOutletsWithDeals() {
   const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
-  const vendorId = appState.sessionUser?.userId || '';
+  const vendorId = String(appState.sessionUser?.userId || '').trim().toUpperCase();
   const allTrx = appState.dashboardCache.transaksi || [];
 
-  // Filter transaksi sesuai hak akses (Vendor hanya SPSD atas nama Vendor_ID-nya)
   const scopedTrx = isVendor
-    ? allTrx.filter(t => String(t.Vendor_ID || '').trim() === String(vendorId).trim())
+    ? allTrx.filter(t => String(t.Vendor_ID || '').trim().toUpperCase() === vendorId)
     : allTrx;
 
   const outletMap = new Map();
 
-  // Masukkan master outlet untuk akun internal
   if (!isVendor) {
     (appState.outletList || []).forEach(o => {
-      const id = o.Outlet_ID || o.outletId;
+      const id = String(o.Outlet_ID || o.outletId || '').trim().toUpperCase();
       if (id) {
         outletMap.set(id, { ...o, Outlet_ID: id, deals: [] });
       }
     });
   }
 
-  // Kelompokkan dokumen Dealing (DOCNO) ke dalam masing-masing Outlet_ID
   scopedTrx.forEach(trx => {
-    const oid = trx.Outlet_ID || trx.outletId;
+    const oid = String(trx.Outlet_ID || trx.outletId || '').trim().toUpperCase();
     if (!oid) return;
     if (!outletMap.has(oid)) {
       const info = trx.outletInfo || {};
@@ -182,13 +186,11 @@ function renderTransaksiCards() {
   const stage = appState.currentStageFilter || 'ALL';
 
   const outlets = getEffectiveOutletsWithDeals().filter(o => {
-    // Filter tahap berdasarkan dokumen dealing di dalam outlet
     const matchStage =
       stage === 'ALL' ||
       stage === 'OUTLET' ||
       (o.deals || []).some(d => getTrxStageCategory(d) === stage);
 
-    // Pencarian utama menggunakan Kode Outlet (AGR...), Nama Outlet, Wilayah, atau PIC
     const text = `${o.Outlet_ID || ''} ${o.Nama_Outlet || ''} ${o.Kab_Kota || ''} ${o.Kecamatan || ''} ${o.PIC_Name || ''}`.toLowerCase();
     return matchStage && (!q || text.includes(q));
   });

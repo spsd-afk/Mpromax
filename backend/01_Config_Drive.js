@@ -1,6 +1,6 @@
 ﻿/**
  * 01_Config_Drive.gs
- * Konfigurasi Database & Penyimpanan Foto MPromax (100% dari Script Properties)
+ * Konfigurasi Database & Penyimpanan Foto MPromax (10 Kolom Foto Terpisah)
  */
 
 const SHEETS = {
@@ -16,14 +16,6 @@ const SHEETS = {
   DETAIL_ITEM: 'Detail_Item_SPSD',
   LOG_EXEC: 'Log_Execution_Confirm'
 };
-
-function doGet_legacy() {
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
-    .setTitle('MPromax â€” Mayora Promo & Agreement Execution')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-}
 
 function getProp_(key) {
   const val = PropertiesService.getScriptProperties().getProperty(key);
@@ -47,13 +39,13 @@ function readAll_(sheetName) {
   const lastCol = sheet.getLastColumn();
   if (lastRow < 2 || lastCol < 1) return [];
   const data = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
-  const headers = data[0];
+  const headers = data[0].map(h => String(h || '').trim());
   const rows = [];
   for (let i = 1; i < data.length; i++) {
-    if (!data[i][0]) continue;
+    if (!String(data[i][0] || '').trim()) continue;
     const obj = { _rowIndex: i + 1 };
     for (let j = 0; j < headers.length; j++) {
-      obj[headers[j]] = data[i][j];
+      if (headers[j]) obj[headers[j]] = data[i][j];
     }
     rows.push(obj);
   }
@@ -73,11 +65,44 @@ function formatTimestamp_(dateObj) {
 }
 
 /**
+ * Memastikan header sheet memiliki seluruh kolom wajib + Foto_1 s/d Foto_10
+ * lalu menulis 1 baris baru sesuai nama header secara presisi.
+ */
+function appendRowWithPhotoCols_(sheetName, baseHeaders, rowMap, photoUrls) {
+  const sheet = getSheet_(sheetName);
+  const photoCols = ['Foto_1','Foto_2','Foto_3','Foto_4','Foto_5','Foto_6','Foto_7','Foto_8','Foto_9','Foto_10'];
+  const fullMap = Object.assign({}, rowMap);
+
+  for (let i = 0; i < 10; i++) {
+    fullMap['Foto_' + (i + 1)] = (photoUrls && photoUrls[i]) ? photoUrls[i] : '';
+  }
+
+  let lastCol = sheet.getLastColumn();
+  let headers = lastCol > 0
+    ? sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(h => String(h || '').trim())
+    : [];
+
+  if (headers.length === 0) {
+    headers = baseHeaders.concat(photoCols);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  } else {
+    const missing = baseHeaders.concat(photoCols).filter(col => headers.indexOf(col) === -1);
+    if (missing.length > 0) {
+      sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+      headers = headers.concat(missing);
+    }
+  }
+
+  const rowValues = headers.map(h => (fullMap[h] !== undefined && fullMap[h] !== null) ? fullMap[h] : '');
+  sheet.appendRow(rowValues);
+}
+
+/**
  * Menyimpan array foto base64 ke folder Drive sesuai aktivitas
- * Format nama file: AKTIVITAS_ID_DDMMYYYY_N.ext (contoh: DEALING_MG118933_05122026_1.jpg)
+ * Mengembalikan ARRAY URL individual (maks 10 foto) agar masing-masing masuk ke Foto_1 .. Foto_10
  */
 function saveActivityPhotos_(aktivitas, actorId, photosArray) {
-  if (!photosArray || !photosArray.length) return '';
+  if (!photosArray || !photosArray.length) return [];
 
   const folderKeyMap = {
     OUTLET: 'FOLDER_OUTLET_ID',
@@ -90,10 +115,10 @@ function saveActivityPhotos_(aktivitas, actorId, photosArray) {
 
   const folder = DriveApp.getFolderById(getProp_(propKey));
   const dateStr = formatDDMMYYYY_(new Date());
-  const cleanId = String(actorId).replace(/[^a-zA-Z0-9_-]/g, '');
+  const cleanId = String(actorId || 'USER').replace(/[^a-zA-Z0-9_-]/g, '');
   const urls = [];
 
-  photosArray.forEach((p, idx) => {
+  photosArray.slice(0, 10).forEach((p, idx) => {
     if (!p || !p.base64) return;
     const mimeType = p.mimeType || 'image/jpeg';
     const ext = mimeType.includes('png') ? 'png' : 'jpg';
@@ -103,25 +128,33 @@ function saveActivityPhotos_(aktivitas, actorId, photosArray) {
     const bytes = Utilities.base64Decode(p.base64);
     const blob = Utilities.newBlob(bytes, mimeType, fileName);
     const file = folder.createFile(blob);
-    urls.push('https://drive.google.com/uc?export=view&id=' + file.getId());
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (_) {}
+    urls.push('https://drive.google.com/file/d/' + file.getId() + '/view');
   });
 
-  return urls.join('|');
+  return urls;
 }
 
 /**
  * Memuat seluruh data master untuk dropdown frontend
  */
 function getInitialMasterData() {
+  const isActive = (val) => {
+    const s = String(val || '').trim().toUpperCase();
+    return !s || s === 'ACTIVE' || s === 'AKTIF' || s === 'TRUE' || s === '1';
+  };
+
   return {
-    brands: readAll_(SHEETS.BRAND).filter(r => r.Status === 'Active'),
-    programs: readAll_(SHEETS.PROGRAM).filter(r => r.Status === 'Active'),
-    tipeOutlets: readAll_(SHEETS.TIPE_OUTLET).filter(r => r.Status === 'Active'),
-    materials: readAll_(SHEETS.MATERIAL).filter(r => r.Status === 'Active'),
-    kompensasi: readAll_(SHEETS.KOMPENSASI).filter(r => r.Status === 'Active'),
-    vendors: readAll_(SHEETS.VENDOR).filter(r => r.Status_Vendor === 'Active').map(v => ({
-      Vendor_ID: v.Vendor_ID,
-      Nama_Vendor: v.Nama_Vendor
+    brands: readAll_(SHEETS.BRAND).filter(r => isActive(r.Status)),
+    programs: readAll_(SHEETS.PROGRAM).filter(r => isActive(r.Status)),
+    tipeOutlets: readAll_(SHEETS.TIPE_OUTLET).filter(r => isActive(r.Status)),
+    materials: readAll_(SHEETS.MATERIAL).filter(r => isActive(r.Status)),
+    kompensasi: readAll_(SHEETS.KOMPENSASI).filter(r => isActive(r.Status)),
+    vendors: readAll_(SHEETS.VENDOR).filter(r => isActive(r.Status_Vendor || r.Status)).map(v => ({
+      Vendor_ID: String(v.Vendor_ID || '').trim(),
+      Nama_Vendor: String(v.Nama_Vendor || '').trim()
     }))
   };
 }

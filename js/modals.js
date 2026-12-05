@@ -743,7 +743,13 @@ function ensureDealingModalDom() {
             <input id="dealAlasanNon" type="text" placeholder="Jelaskan alasan toko menolak kerja sama..." class="w-full px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40">
           </div>
 
-          <div id="dealingDetailFields" class="space-y-3.5">
+                    <div id="dealingDetailFields" class="space-y-3.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Vendor Pelaksana *</label>
+              <select id="dealVendor" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-blue-500">
+                <option value="">-- Pilih Vendor --</option>
+              </select>
+            </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Jenis Program *</label>
               <select id="dealProgram" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-blue-500">
@@ -833,9 +839,11 @@ function ensureDealingModalDom() {
 function populateDealingCatalogs() {
   const brandSel = document.getElementById('dealBrand');
   const progSel = document.getElementById('dealProgram');
+  const vendorSel = document.getElementById('dealVendor');
 
   const brands = extractCatalogList(['brands', 'Brands', 'Master_Brand', 'brand']);
   const programs = extractCatalogList(['programs', 'Programs', 'Master_Program', 'program']);
+  const vendors = (appState.catalogs && Array.isArray(appState.catalogs.vendors)) ? appState.catalogs.vendors : [];
 
   if (brandSel) {
     brandSel.innerHTML = '<option value="">-- Pilih Brand --</option>' +
@@ -844,6 +852,10 @@ function populateDealingCatalogs() {
   if (progSel) {
     progSel.innerHTML = '<option value="">-- Pilih Jenis Program --</option>' +
       programs.map(p => `<option value="${p.value}">${p.label}</option>`).join('');
+  }
+  if (vendorSel) {
+    vendorSel.innerHTML = '<option value="">-- Pilih Vendor Pelaksana --</option>' +
+      vendors.map(v => `<option value="${v.Vendor_ID}">${v.Nama_Vendor} (${v.Vendor_ID})</option>`).join('');
   }
 }
 
@@ -857,6 +869,8 @@ function toggleDealingStatusFields() {
   if (progInp) progInp.required = !isNon;
   if (startInp) startInp.required = !isNon;
   if (endInp) endInp.required = !isNon;
+  const vendInp = document.getElementById('dealVendor');
+  if (vendInp) vendInp.required = !isNon;
 }
 
 function addDealingItemRow() {
@@ -1048,6 +1062,7 @@ async function handleSubmitSpsd(e) {
 
   const payload = {
     outletId: outletId,
+    vendorId: document.getElementById('dealVendor')?.value || '',
     statusDealing: statusDealing,
     alasanNonDealing: document.getElementById('dealAlasanNon').value.trim(),
     brand: document.getElementById('dealBrand').value.trim().toUpperCase(),
@@ -1096,6 +1111,123 @@ async function handleSubmitSpsd(e) {
   }
 }
 
-function openActionModal(trxId, status) {
-  alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
+function openActionModal(docNo, status) {
+  const allTrx = appState.dashboardCache?.transaksi || [];
+  const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
+  if (!trx) {
+    alert(`Dokumen ${docNo} tidak ditemukan di cache lokal. Silakan refresh.`);
+    return;
+  }
+
+  const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
+  const st = String(trx.Status_Alur || status || '').toUpperCase();
+
+  // Jika Admin / Internal membuka dokumen yang menunggu Mapping AP
+  if (!isVendor && (st.includes('MAPPING') || st.includes('VERIFIKASI'))) {
+    let modal = document.getElementById('modalMappingAp');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modalMappingAp';
+      document.body.appendChild(modal);
+    }
+    modal.className = 'fixed inset-0 z-[65] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+
+    const vendors = (appState.catalogs && Array.isArray(appState.catalogs.vendors)) ? appState.catalogs.vendors : [];
+    const vendorOptions = '<option value="">-- Pilih / Konfirmasi Vendor --</option>' +
+      vendors.map(v => `<option value="${v.Vendor_ID}" ${String(v.Vendor_ID) === String(trx.Vendor_ID) ? 'selected' : ''}>${v.Nama_Vendor} (${v.Vendor_ID})</option>`).join('');
+
+    modal.innerHTML = `
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Mapping Anggaran SAP</span>
+            <h3 class="text-base font-extrabold text-slate-900">Mapping SPSD ke Nomor AP</h3>
+          </div>
+          <button type="button" onclick="document.getElementById('modalMappingAp').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+          <span class="font-mono font-bold text-red-700">${trx.DOCNO}</span>
+          <div class="font-extrabold text-slate-800 text-sm">${trx.outletInfo?.Nama_Outlet || trx.Outlet_ID}</div>
+          <div class="text-slate-500">${trx.Brand} • ${trx.Jenis_Program}</div>
+        </div>
+
+        <form onsubmit="handleSaveMappingAp(event, '${trx.DOCNO}')" class="space-y-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nomor Action Proposal (AP Number) *</label>
+            <input id="mapApNumber" type="text" required value="${trx.No_Action_Proposal || ''}" placeholder="Masukkan Nomor AP dari SAP..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase font-mono font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Vendor Pelaksana *</label>
+            <select id="mapVendorId" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
+              ${vendorOptions}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">AP Start</label>
+              <input id="mapApStart" type="date" value="${trx.AP_Start || trx.Contract_Start || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">AP Finish</label>
+              <input id="mapApFinish" type="date" value="${trx.AP_Finish || trx.Contract_End || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200">
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nilai Budget AP (Rupiah)</label>
+            <input id="mapValueAp" type="text" inputmode="numeric" placeholder="Ketik nominal budget AP..." oninput="formatRupiahInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Catatan Admin</label>
+            <input id="mapCatatan" type="text" placeholder="Opsional..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
+          </div>
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="document.getElementById('modalMappingAp').style.display='none'" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+            <button type="submit" class="w-2/3 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg shadow-indigo-200">Simpan Mapping AP</button>
+          </div>
+        </form>
+      </div>
+    `;
+    return;
+  }
+
+  alert(`Dokumen ${docNo} (Status: ${st}) — Vendor: ${trx.Vendor_ID || '-'} | AP: ${trx.No_Action_Proposal || 'Belum Mapping'}`);
 }
+
+async function handleSaveMappingAp(e, docNo) {
+  e.preventDefault();
+  const payload = {
+    docNo: docNo,
+    noActionProposal: document.getElementById('mapApNumber').value.trim().toUpperCase(),
+    vendorId: document.getElementById('mapVendorId').value,
+    apStart: document.getElementById('mapApStart').value,
+    apFinish: document.getElementById('mapApFinish').value,
+    valueAp: getRawRupiahNumber('mapValueAp'),
+    catatanAdmin: document.getElementById('mapCatatan').value.trim(),
+    approved: true
+  };
+
+  toggleGlobalSaveLock(true, `Menyimpan Mapping AP ${payload.noActionProposal}...`);
+  try {
+    await callGasApi('verifySPSDByAdmin', {
+      user: appState.sessionUser,
+      ...payload
+    });
+    document.getElementById('modalMappingAp').style.display = 'none';
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    else if (typeof loadDashboardData === 'function') await loadDashboardData();
+    toggleGlobalSaveLock(false);
+    showOutletSuccessModal({
+      outletId: `${docNo} ↔ ${payload.noActionProposal}`,
+      namaOutlet: 'Mapping AP Berhasil',
+      tipeOutlet: `Vendor: ${payload.vendorId}`,
+      kabKota: 'Status: READY EXECUTION',
+      provinsi: 'SAP LOCKED',
+      photoCount: 0
+    });
+  } catch (err) {
+    toggleGlobalSaveLock(false);
+    alert(err.message || 'Gagal menyimpan Mapping AP.');
+  }
+}
+
