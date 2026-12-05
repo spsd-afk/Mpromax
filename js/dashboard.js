@@ -159,13 +159,23 @@ function updateStats() {
   const totalOutlets = outletList.length;
   const totalDealing = activeTrx.length;
 
+  const isMapped = (t) => {
+    const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || '').trim();
+    const st = String(t.Status_Alur || t.status || '').toUpperCase();
+    return Boolean(ap) || st.includes('EXECUTION') || st.includes('READY') || st.includes('KONFIRMASI') || st.includes('COMPLETED');
+  };
+
+  const mappedCount = activeTrx.filter(isMapped).length;
   const isExecuted = (t) => {
     const st = String(t.Status_Alur || t.status || '').toUpperCase();
     return st.includes('KONFIRMASI') || st.includes('COMPLETED');
   };
 
   const executedCount = activeTrx.filter(isExecuted).length;
+  const pendingExecCount = Math.max(0, mappedCount - executedCount);
+
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
+  const pendingConfCount = Math.max(0, executedCount - completedCount);
 
   const quickSec = document.getElementById('quickAccessSection');
   if (quickSec) quickSec.style.display = 'none';
@@ -173,36 +183,58 @@ function updateStats() {
   const homeEl = document.getElementById('viewHome');
   if (!homeEl) return;
 
-  const vals = [totalOutlets, totalDealing, executedCount, completedCount];
-  const labels = ['outlet', 'dealing', 'execution', 'confirm'];
-
-  homeEl.querySelectorAll('div').forEach(el => {
-    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    if (txt.includes('akses cepat lapangan')) {
-      const box = el.closest('section, div[id], div.px-4, div.mt-4') || el.parentElement;
-      if (box) box.style.display = 'none';
-    }
-    if (/total dokumen aktif/i.test(txt) && el.children.length <= 3) {
-      const numLeaf = Array.from(el.querySelectorAll('div, span, p, strong')).find(n => n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim()));
-      if (numLeaf) numLeaf.textContent = String(totalDealing);
-    }
-  });
+  const metaByLabel = {
+    outlet: { val: totalOutlets, sub: null },
+    dealing: { val: totalDealing, sub: null },
+    execution: { val: executedCount, sub: `Pending: ${pendingExecCount}` },
+    confirm: { val: completedCount, sub: `Pending: ${pendingConfCount}` }
+  };
 
   const labelNodes = Array.from(homeEl.querySelectorAll('div, span, p')).filter(el => {
     if (el.children.length > 0) return false;
+    if (el.closest('header, nav')) return false;
     const t = (el.textContent || '').trim().toLowerCase();
-    return labels.includes(t);
+    return Object.prototype.hasOwnProperty.call(metaByLabel, t);
   });
 
-  labelNodes.forEach((lblEl, i) => {
-    const idx = labels.indexOf((lblEl.textContent || '').trim().toLowerCase());
-    const val = vals[idx >= 0 ? idx : i];
-    if (val === undefined) return;
+  labelNodes.forEach((lblEl) => {
+    const key = (lblEl.textContent || '').trim().toLowerCase();
+    const info = metaByLabel[key];
+    if (!info) return;
+
     const col = lblEl.parentElement;
     if (!col) return;
-    const numEl = Array.from(col.querySelectorAll('div, span, p, strong')).find(n => n !== lblEl && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim()));
-    if (numEl) numEl.textContent = String(val);
+
+    const numNodes = Array.from(col.querySelectorAll('div, span, p, strong')).filter(n => {
+      if (n === lblEl || n.children.length > 0) return false;
+      const raw = (n.textContent || '').trim();
+      return /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw);
+    });
+    if (numNodes.length > 0) {
+      numNodes[numNodes.length - 1].textContent = String(info.val);
+    }
+
+    if (info.sub) {
+      let pendBadge = col.querySelector('[data-pending-sub="1"]');
+      if (!pendBadge) {
+        pendBadge = document.createElement('div');
+        pendBadge.dataset.pendingSub = '1';
+        pendBadge.className = 'text-[10px] font-semibold text-amber-700 mt-0.5';
+        col.appendChild(pendBadge);
+      }
+      pendBadge.textContent = info.sub;
+    }
   });
+
+  const activeDocTitle = Array.from(homeEl.querySelectorAll('div, span, p')).find(el =>
+    el.children.length === 0 && /total dokumen aktif/i.test((el.textContent || '').trim())
+  );
+  if (activeDocTitle && activeDocTitle.parentElement) {
+    const activeNum = Array.from(activeDocTitle.parentElement.querySelectorAll('div, span, p, strong')).find(n =>
+      n !== activeDocTitle && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim())
+    );
+    if (activeNum) activeNum.textContent = String(totalDealing);
+  }
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -305,6 +337,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
