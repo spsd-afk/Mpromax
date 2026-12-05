@@ -152,21 +152,84 @@ function getEffectiveOutletsWithDeals() {
 }
 
 function updateStats() {
-  const isVendor = typeof isVendorUser === 'function' && isVendorUser();
-  const vendorId = String(appState.sessionUser?.userId || '').trim().toUpperCase();
-  const rawList = appState.dashboardCache.transaksi || [];
-  const list = isVendor
-    ? rawList.filter(t => String(t.Vendor_ID || '').trim().toUpperCase() === vendorId)
-    : rawList;
-  const outlets = getEffectiveOutletsWithDeals();
+  const trxList = Array.isArray(appState.dashboardCache?.transaksi) ? appState.dashboardCache.transaksi : [];
+  const outletList = Array.isArray(appState.outletList) ? appState.outletList : [];
 
-  document.getElementById('statTotal').textContent = list.length;
-  document.getElementById('statOutlet').textContent = outlets.length;
-  document.getElementById('statDealing').textContent = list.filter(x => getTrxStageCategory(x) === 'DEALING').length;
-  document.getElementById('statExecution').textContent = list.filter(x => getTrxStageCategory(x) === 'EXECUTION').length;
-  document.getElementById('statConfirmation').textContent = list.filter(x => getTrxStageCategory(x) === 'CONFIRMATION').length;
+  const activeTrx = trxList.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() !== 'CANCELLED');
+  const totalOutlets = outletList.length;
+  const totalDealing = activeTrx.length;
+
+  const isMapped = (t) => {
+    const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || '').trim();
+    const st = String(t.Status_Alur || t.status || '').toUpperCase();
+    return Boolean(ap) || st.includes('EXECUTION') || st.includes('READY') || st.includes('KONFIRMASI') || st.includes('COMPLETED');
+  };
+
+  const mappedCount = activeTrx.filter(isMapped).length;
+  const unmappedCount = Math.max(0, totalDealing - mappedCount);
+
+  const isExecuted = (t) => {
+    const st = String(t.Status_Alur || t.status || '').toUpperCase();
+    return st.includes('KONFIRMASI') || st.includes('COMPLETED');
+  };
+
+  const executedCount = activeTrx.filter(isExecuted).length;
+  const pendingExecCount = Math.max(0, mappedCount - executedCount);
+
+  const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
+  const pendingConfCount = Math.max(0, executedCount - completedCount);
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  };
+
+  setText('kpiOutlets', totalOutlets);
+  setText('kpiDealing', totalDealing);
+  setText('kpiDealingMapped', mappedCount);
+  setText('kpiDealingUnmapped', unmappedCount);
+  setText('kpiExecution', executedCount);
+  setText('kpiExecutionPending', pendingExecCount);
+  setText('kpiConfirmation', completedCount);
+  setText('kpiConfirmationDebt', pendingConfCount);
+
+  const kpiHost = document.getElementById('kpiPipelineBar') || document.getElementById('kpiContainer') || document.getElementById('statsBar');
+  if (kpiHost) {
+    kpiHost.innerHTML = `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="p-3 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outlets</div>
+          <div id="kpiOutlets" class="text-xl font-black text-slate-900 mt-0.5">${totalOutlets}</div>
+          <div class="text-[10px] text-slate-500 mt-1">Registered outlets</div>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white border border-blue-200 shadow-2xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Dealing</div>
+          <div id="kpiDealing" class="text-xl font-black text-blue-950 mt-0.5">${totalDealing}</div>
+          <div class="text-[10px] text-slate-600 mt-1">
+            Mapped: <strong id="kpiDealingMapped" class="text-emerald-700">${mappedCount}</strong> • Unmapped: <strong id="kpiDealingUnmapped" class="text-amber-700">${unmappedCount}</strong>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white border border-purple-200 shadow-2xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-purple-600">Execution</div>
+          <div id="kpiExecution" class="text-xl font-black text-purple-950 mt-0.5">${executedCount}</div>
+          <div class="text-[10px] text-slate-600 mt-1">
+            Executed: <strong id="kpiExecutionPending" class="text-purple-700">${executedCount}</strong> • Pending: <strong class="text-amber-700">${pendingExecCount}</strong>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white border border-emerald-200 shadow-2xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Confirmation</div>
+          <div id="kpiConfirmation" class="text-xl font-black text-emerald-950 mt-0.5">${completedCount}</div>
+          <div class="text-[10px] text-slate-600 mt-1">
+            Completed: <strong class="text-emerald-700">${completedCount}</strong> • Pending Debt: <strong id="kpiConfirmationDebt" class="text-rose-700">${pendingConfCount}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 }
-
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
   document.querySelectorAll('.stage-chip').forEach(chip => {
@@ -268,6 +331,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 

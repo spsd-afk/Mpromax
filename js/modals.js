@@ -786,14 +786,14 @@ function resolveActivePhotoContext_() {
   };
 
   if (isVisible('modalInternalConf')) {
-    aktivitas = 'KONFIRMASI LAPANGAN';
+    aktivitas = 'CONFIRMATION';
     const docTxt = document.querySelector('#modalInternalConf h3')?.textContent?.trim() || '';
     const trx = findTrxByDoc(docTxt);
     const out = trx ? (trx.outletInfo || findOutletById(trx.Outlet_ID)) : null;
     outletName = out?.Nama_Outlet || document.querySelector('#modalInternalConf .font-extrabold.text-slate-800')?.textContent?.trim() || '';
     outletAddress = [out?.Alamat_Lengkap, out?.Kecamatan, out?.Kab_Kota].filter(Boolean).join(', ');
   } else if (isVisible('modalVendorExec')) {
-    aktivitas = 'EKSEKUSI PEMASANGAN';
+    aktivitas = 'EXECUTION';
     const docTxt = document.querySelector('#modalVendorExec h3')?.textContent?.trim() || '';
     const trx = findTrxByDoc(docTxt);
     const out = trx ? (trx.outletInfo || findOutletById(trx.Outlet_ID)) : null;
@@ -1145,12 +1145,14 @@ function openOutletDetailModal(outletId) {
                     }
                     return `<button type="button" onclick="event.stopPropagation(); openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-semibold shrink-0">Eksekusi Lapangan</button>`;
                   }
-                  const docPrintBtn = (status === 'COMPLETED' || status === 'MENUNGGU KONFIRMASI')
-                    ? `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold shrink-0">${status === 'COMPLETED' ? '🖨️ Dokumentasi Lengkap' : '🖨️ Bukti Eksekusi'}</button>`
-                    : '';
+                  if (status === 'COMPLETED') {
+                    return `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold shrink-0">🖨️ Complete Documentation</button>`;
+                  }
+                  if (status === 'MENUNGGU KONFIRMASI') {
+                    return `<button type="button" onclick="event.stopPropagation(); openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold shrink-0">Process Confirmation</button>`;
+                  }
                   return `
                     <button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">🖨️ Cetak SPSD</button>
-                    ${docPrintBtn}
                     <button type="button" onclick="event.stopPropagation(); openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">Pilih & Proses</button>
                   `;
                 })()}
@@ -2076,7 +2078,7 @@ function openVendorExecutionModal(trx) {
               </div>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-600">Realisasi Diserahkan (Rp):</span>
-                <input type="text" inputmode="numeric" value="" placeholder="Rp 0" data-line-id="${lineId}" data-nama="${nama}" oninput="formatRupiahInput(this)" data-is-fresh="1" class="vendor-qty-inp w-40 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
+                <input type="text" inputmode="numeric" value="" placeholder="Rp 0" data-line-id="${lineId}" data-nama="${nama}" data-raw-number="" oninput="const d=this.value.replace(/\D/g,\x27\x27);this.dataset.rawNumber=d;this.value=d?(\x27Rp \x27+Number(d).toLocaleString(\x27id-ID\x27)):\x27\x27;" data-is-fresh="1" class="vendor-qty-inp w-40 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
               </div>
             </div>`;
         }
@@ -2157,7 +2159,7 @@ function openVendorExecutionModal(trx) {
 
           <div class="pt-2 flex gap-2">
             <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
-            <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-lg">Kirim Laporan Eksekusi</button>
+            <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-lg">Submit Execution</button>
           </div>
         </form>
       `}
@@ -2308,7 +2310,7 @@ function openInternalConfirmModal(trx) {
     <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Final Confirmation</span>
           <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
         </div>
         <button type="button" onclick="document.getElementById('modalInternalConf').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
@@ -2344,7 +2346,7 @@ function openInternalConfirmModal(trx) {
 
       <div class="flex gap-2 pt-1">
         <button type="button" onclick="handleSubmitInternalConf('${trx.DOCNO}', false)" class="w-1/3 py-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Minta Revisi</button>
-        <button type="button" onclick="handleSubmitInternalConf('${trx.DOCNO}', true)" class="w-2/3 py-3 rounded-xl bg-emerald-600 text-white font-bold shadow-md">Konfirmasi Sah</button>
+        <button type="button" onclick="handleSubmitInternalConf('${trx.DOCNO}', true)" class="w-2/3 py-3 rounded-xl bg-emerald-600 text-white font-bold shadow-md">Confirm</button>
       </div>
     </div>
   `;
@@ -2395,7 +2397,7 @@ async function handleSubmitInternalConf(docNo, approved) {
   }
 
   if (approved && (!Array.isArray(selectedConfPhotos) || selectedConfPhotos.length === 0)) {
-    return alert('Wajib melampirkan minimal 1 foto pengecekan lapangan sebelum Konfirmasi Sah.');
+    return alert('Wajib melampirkan minimal 1 foto pengecekan lapangan sebelum Confirm.');
   }
 
   const note = (document.getElementById('internalConfNote')?.value || '').trim();
@@ -2621,15 +2623,15 @@ async function printVendorExecutionDocument(docNo) {
     ? `
       <div style="margin-top:16px;">
         <div style="font-weight:bold; font-size:12px; color:#1e3a8a; background:#eff6ff; padding:6px 10px; border-left:4px solid #2563eb; border-radius:4px;">
-          1. Dokumentasi Eksekusi Lapangan (Vendor)
+          1. Field Execution Documentation (Vendor)
         </div>
-        ${renderPhotoGrid(execPhotos, 'Foto Eksekusi Vendor', 'Belum ada foto eksekusi Vendor tercatat.')}
+        ${renderPhotoGrid(execPhotos, 'Execution Photo', 'Belum ada foto eksekusi Vendor tercatat.')}
       </div>
       <div style="margin-top:16px;">
         <div style="font-weight:bold; font-size:12px; color:#065f46; background:#ecfdf5; padding:6px 10px; border-left:4px solid #059669; border-radius:4px;">
-          2. Dokumentasi Verifikasi & Konfirmasi Lapangan
+          2. Field Verification & Confirmation Documentation
         </div>
-        ${renderPhotoGrid(confPhotos, 'Foto Verifikasi Konfirmasi', 'Belum ada lampiran foto verifikasi konfirmasi.')}
+        ${renderPhotoGrid(confPhotos, 'Confirmation Photo', 'Belum ada lampiran foto verifikasi konfirmasi.')}
       </div>
     `
     : `
@@ -2637,7 +2639,7 @@ async function printVendorExecutionDocument(docNo) {
         <div style="font-weight:bold; font-size:12px; color:#1e3a8a; background:#eff6ff; padding:6px 10px; border-left:4px solid #2563eb; border-radius:4px;">
           Lampiran Foto Bukti Eksekusi Lapangan (Vendor)
         </div>
-        ${renderPhotoGrid(execPhotos, 'Foto Eksekusi Vendor', 'Belum ada foto eksekusi Vendor tercatat.')}
+        ${renderPhotoGrid(execPhotos, 'Execution Photo', 'Belum ada foto eksekusi Vendor tercatat.')}
       </div>
     `;
 
@@ -2697,6 +2699,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
