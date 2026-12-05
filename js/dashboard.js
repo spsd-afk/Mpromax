@@ -179,50 +179,46 @@ function updateStats() {
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
   const pendingConfCount = Math.max(0, executedCount - completedCount);
 
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = String(val);
-  };
-
-  setText('statTotalOutlets', totalOutlets);
-  setText('statTotalDealing', totalDealing);
-  setText('statTotalExecution', executedCount);
-  setText('statTotalConfirm', completedCount);
-  setText('totalActiveDocs', totalDealing);
-  setText('kpiOutlets', totalOutlets);
-  setText('kpiDealing', totalDealing);
-  setText('kpiExecution', executedCount);
-  setText('kpiConfirmation', completedCount);
-
   const kpiHost = document.getElementById('kpiPipelineBar');
-  if (kpiHost) {
-    kpiHost.innerHTML = `
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
-          <div class="text-[9px] font-bold uppercase tracking-wide text-slate-400 truncate">Outlets</div>
-          <div class="text-lg font-black text-slate-900 leading-tight mt-0.5">${totalOutlets}</div>
-          <div class="text-[10px] text-slate-500 truncate">Registered</div>
-        </div>
+  if (kpiHost) kpiHost.remove();
 
-        <div class="p-2.5 rounded-xl bg-white border border-blue-200 min-w-0">
-          <div class="text-[9px] font-bold uppercase tracking-wide text-blue-600 truncate">Dealing</div>
-          <div class="text-lg font-black text-blue-950 leading-tight mt-0.5">${totalDealing}</div>
-          <div class="text-[10px] text-slate-600 truncate">M:${mappedCount} / U:${unmappedCount}</div>
-        </div>
+  const homeEl = document.getElementById('viewHome');
+  if (homeEl) {
+    const cards = homeEl.querySelectorAll('div');
+    cards.forEach(div => {
+      const txt = (div.textContent || '').replace(/\s+/g, ' ').trim();
+      if (div.children.length === 1 && div.firstElementChild?.tagName === 'DIV') {
+        const parent = div.parentElement;
+        if (parent && parent.children.length === 4) {
+          const idx = Array.from(parent.children).indexOf(div);
+          const numEl = div.querySelector('.font-black, .font-extrabold, .text-lg, .text-xl, .text-2xl') || div.children[0].children[1];
+          if (idx === 0 && numEl) numEl.textContent = String(totalOutlets);
+          if (idx === 1 && numEl) numEl.textContent = String(totalDealing);
+          if (idx === 2 && numEl) numEl.textContent = String(executedCount);
+          if (idx === 3 && numEl) numEl.textContent = String(completedCount);
+        }
+      }
+      if (/^Total Dokumen Aktif\b/i.test(txt)) {
+        const valEl = Array.from(div.querySelectorAll('div')).find(el => /^\d+$/.test((el.textContent || '').trim()));
+        if (valEl) valEl.textContent = String(totalDealing);
+      }
+    });
 
-        <div class="p-2.5 rounded-xl bg-white border border-purple-200 min-w-0">
-          <div class="text-[9px] font-bold uppercase tracking-wide text-purple-600 truncate">Execution</div>
-          <div class="text-lg font-black text-purple-950 leading-tight mt-0.5">${executedCount}</div>
-          <div class="text-[10px] text-slate-600 truncate">Done:${executedCount} / Pend:${pendingExecCount}</div>
-        </div>
-
-        <div class="p-2.5 rounded-xl bg-white border border-emerald-200 min-w-0">
-          <div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700 truncate">Confirmation</div>
-          <div class="text-lg font-black text-emerald-950 leading-tight mt-0.5">${completedCount}</div>
-          <div class="text-[10px] text-slate-600 truncate">Comp:${completedCount} / Debt:${pendingConfCount}</div>
-        </div>
-      </div>
-    `;
+    let strip = document.getElementById('pipelineBreakdownStrip');
+    const quickSec = document.getElementById('quickAccessSection');
+    if (!strip && quickSec && quickSec.parentElement) {
+      strip = document.createElement('div');
+      strip.id = 'pipelineBreakdownStrip';
+      strip.className = 'mx-4 mt-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2';
+      quickSec.parentElement.insertBefore(strip, quickSec);
+    }
+    if (strip) {
+      strip.innerHTML = `
+        <span><strong>Dealing:</strong> ${totalDealing} (Mapped: <strong>${mappedCount}</strong> / Unmapped: <strong>${unmappedCount}</strong>)</span>
+        <span><strong>Execution:</strong> ${executedCount} (Pending: <strong>${pendingExecCount}</strong>)</span>
+        <span><strong>Confirmation:</strong> ${completedCount} (Debt: <strong>${pendingConfCount}</strong>)</span>
+      `;
+    }
   }
 }
 function selectStageFilter(stage) {
@@ -326,6 +322,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
