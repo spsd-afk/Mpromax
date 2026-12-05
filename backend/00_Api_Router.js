@@ -18,8 +18,20 @@ function doPost(e) {
       res = createNewOutlet(req.user, req);
     } else if (act === "submitSPSD") {
       res = submitSPSD(req.user, req);
-    } else if (act === "updateTransaksiStage") {
+    } else if (act === "updateTransaksiStage" || act === "verifySPSDByAdmin") {
       res = verifySPSDByAdmin(req.user, req);
+    } else if (act === "cancelSPSD") {
+      res = cancelSPSD(req.user, req);
+    } else if (act === "cancelOutlet") {
+      res = cancelOutlet(req.user, req);
+    } else if (act === "reviseSPSDByMaster") {
+      res = reviseSPSDByMaster(req.user, req);
+    } else if (act === "submitVendorExecution") {
+      res = submitVendorExecution(req.user, req);
+    } else if (act === "confirmExecutionInternal") {
+      res = confirmExecutionInternal(req.user, req);
+    } else if (act === "migrateDatabaseV2") {
+      res = migrateDatabaseV2(req.user, req);
     } else {
       res = { success: false, message: "Action tidak dikenal: " + act };
     }
@@ -32,6 +44,5 @@ function doPost(e) {
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
-
 
 

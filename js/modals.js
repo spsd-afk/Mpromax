@@ -355,7 +355,7 @@ function openModernSlicerPicker({ title, subtitle, items, selectedValue, onSelec
   `;
 
   renderModernSlicerList('');
-  setTimeout(() => document.getElementById('slicerSearchInput')?.focus(), 80);
+  // Keyboard hanya muncul saat user menyentuh kolom pencarian
 }
 
 function renderModernSlicerList(query) {
@@ -500,13 +500,13 @@ function ensureOutletModalDom() {
 
           <div>
             <label class="block font-bold text-slate-700 mb-1">Alamat Lengkap *</label>
-            <textarea id="outAlamat" rows="2" required placeholder="Auto-deteksi alamat jalan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"></textarea>
+            <textarea id="outAlamat" rows="2" required placeholder="AUTO-DETEKSI ALAMAT JALAN..." oninput="this.value=this.value.toUpperCase()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Nama PIC / Pemilik *</label>
-              <input id="outPicName" type="text" required placeholder="Nama Pemilik Toko" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500">
+              <input id="outPicName" type="text" required placeholder="NAMA PEMILIK TOKO" oninput="this.value=this.value.toUpperCase()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">No. HP / WhatsApp PIC *</label>
@@ -777,8 +777,8 @@ async function handleCreateOutlet(e) {
     kabKota: document.getElementById('outKabKota').value.trim().toUpperCase(),
     kecamatan: document.getElementById('outKecamatan').value.trim().toUpperCase(),
     kelurahan: document.getElementById('outKelurahan').value.trim().toUpperCase(),
-    alamatLengkap: document.getElementById('outAlamat').value.trim(),
-    picName: document.getElementById('outPicName').value.trim(),
+    alamatLengkap: document.getElementById('outAlamat').value.trim().toUpperCase(),
+    picName: document.getElementById('outPicName').value.trim().toUpperCase(),
     contactPerson: document.getElementById('outContact').value.trim(),
     latitude: document.getElementById('outLat').value.trim(),
     longitude: document.getElementById('outLng').value.trim(),
@@ -1044,7 +1044,7 @@ function ensureDealingModalDom() {
 
           <div>
             <label class="block font-bold text-slate-700 mb-1">Catatan Dealing</label>
-            <textarea id="dealNote" rows="2" placeholder="Catatan kesepakatan dengan pemilik toko..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+            <textarea id="dealNote" rows="2" placeholder="CATATAN KESEPAKATAN DENGAN PEMILIK TOKO..." oninput="this.value=this.value.toUpperCase()" class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase"></textarea>
           </div>
 
           <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
@@ -1311,7 +1311,7 @@ async function handleSubmitSpsd(e) {
     contractStart: document.getElementById('dealStart').value,
     contractEnd: document.getElementById('dealEnd').value,
     omzetTarget: getRawRupiahNumber('dealOmzet'),
-    noteDealing: document.getElementById('dealNote').value.trim(),
+    noteDealing: document.getElementById('dealNote').value.trim().toUpperCase(),
     items: cleanItems,
     photos: selectedDealingPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl }))
   };
@@ -1343,6 +1343,7 @@ async function handleSubmitSpsd(e) {
       Branding_Type: payload.brandingType,
       Take_Over: payload.takeOver,
       Blocking_Type: payload.blockingType,
+      fotos: payload.photos.map(p => p.dataUrl),
       items: cleanItems
     });
     if (typeof updateStats === 'function') updateStats();
@@ -1352,12 +1353,12 @@ async function handleSubmitSpsd(e) {
     openOutletDetailModal(outletId);
     if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
     else if (typeof loadDashboardData === 'function') loadDashboardData(true);
-    showOutletSuccessModal({
-      outletId: docNo,
+    showSpsdSubmittedChoiceModal({
+      docNo: docNo,
+      outletId: outletId,
       namaOutlet: outletNameText,
-      tipeOutlet: `${payload.brand} • ${payload.jenisProgram}`,
-      kabKota: `Vendor: ${resolveVendorDisplayName(vendorId)}`,
-      photoCount: photoCount
+      brandProgram: `${payload.brand} • ${payload.jenisProgram}`,
+      vendorLabel: resolveVendorDisplayName(vendorId)
     });
   } catch (err) {
     toggleGlobalSaveLock(false);
@@ -1367,6 +1368,36 @@ async function handleSubmitSpsd(e) {
 
 function canManageMappingAp() {
   return isMasterHoUser() || isRegionalAdminOnly();
+}
+
+function showSpsdSubmittedChoiceModal({ docNo, outletId, namaOutlet, brandProgram, vendorLabel }) {
+  let modal = document.getElementById('modalSpsdChoice');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalSpsdChoice';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-[80] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4';
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl font-extrabold">✓</div>
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">SPSD Berhasil Diajukan</span>
+        <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${docNo}</h3>
+        <p class="text-xs font-bold text-slate-700 mt-1">${namaOutlet}</p>
+        <p class="text-[11px] text-slate-500">${brandProgram}</p>
+        <p class="text-[11px] text-slate-500">Vendor: <strong>${vendorLabel}</strong></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button type="button" onclick="document.getElementById('modalSpsdChoice').style.display='none'; openOutletDetailModal('${outletId}');" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+          Selesai
+        </button>
+        <button type="button" onclick="document.getElementById('modalSpsdChoice').style.display='none'; printSpsdDocument('${docNo}');" class="py-3 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow-md">
+          🖨️ Cetak SPSD
+        </button>
+      </div>
+    </div>
+  `;
 }
 
 function printSpsdDocument(docNo) {
@@ -1456,6 +1487,20 @@ function printSpsdDocument(docNo) {
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>
+
+            ${(() => {
+        const fotoList = Array.isArray(trx.fotos) && trx.fotos.length
+          ? trx.fotos
+          : String(trx.Foto_Dealing_URL || '').split('|').map(s => s.trim()).filter(Boolean);
+        if (!fotoList.length) return '';
+        return `
+          <div style="margin-top:14px;">
+            <div style="font-weight:bold;margin-bottom:6px;">LAMPIRAN FOTO DEALING / LOKASI</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+              ${fotoList.map(u => `<div style="border:1px solid #cbd5e1;border-radius:6px;padding:4px;text-align:center;"><img src="${u}" style="width:100%;height:130px;object-fit:cover;border-radius:4px;"></div>`).join('')}
+            </div>
+          </div>`;
+      })()}
 
       <div class="sign-grid">
         <div><div>Diajukan Oleh (ASPS),</div><div class="sign-box">${trx.ASPS_ID || 'ASPS'}</div></div>
@@ -1621,7 +1666,13 @@ function openVendorExecutionModal(trx) {
             <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
           </div>`;
       }).join('')
-    : `<div class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-500">Sesuai daftar material SPSD (${trx.Brand} - ${trx.Jenis_Program})</div>`;
+    : `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+  <div>
+    <div class="font-bold text-slate-800">${trx.Brand} — ${trx.Jenis_Program}</div>
+    <div class="text-[10px] text-slate-500">Masukkan jumlah unit terpasang aktual</div>
+  </div>
+  <input type="number" min="0" value="1" data-line-id="${trx.DOCNO}-L1" data-nama="${trx.Brand} - ${trx.Jenis_Program}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
+</div>`;
 
   modal.innerHTML = `
     <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
@@ -1907,3 +1958,4 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+

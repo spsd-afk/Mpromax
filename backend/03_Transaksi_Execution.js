@@ -429,6 +429,24 @@ function getDashboardData(user) {
   const shTrx = ss.getSheetByName('Transaksi_SPSD');
   if (!shTrx || shTrx.getLastRow() <= 1) return { success: true, transaksi: [] };
 
+  // Peta rincian item per DOCNO dari Detail_Item
+  const itemsByDoc = {};
+  try {
+    const shDet = getSheet_(SHEETS.DETAIL_ITEM);
+    if (shDet && shDet.getLastRow() > 1) {
+      const dVals = shDet.getDataRange().getValues();
+      const dHeaders = dVals[0].map(h => String(h).trim());
+      for (let r = 1; r < dVals.length; r++) {
+        const dObj = {};
+        dHeaders.forEach((h, idx) => { if (h) dObj[h] = dVals[r][idx]; });
+        const dNo = String(dObj.DOCNO || dVals[r][1] || '').trim();
+        if (!dNo) continue;
+        if (!itemsByDoc[dNo]) itemsByDoc[dNo] = [];
+        itemsByDoc[dNo].push(dObj);
+      }
+    }
+  } catch (_) {}
+
   // Peta data Master_Outlet untuk melengkapi nama/alamat/koordinat outlet di kartu transaksi
   const outletMap = {};
   const shOut = ss.getSheetByName('Master_Outlet');
@@ -487,6 +505,7 @@ function getDashboardData(user) {
       if (fUrl) fotos.push(fUrl);
     }
     row.fotos = fotos;
+    row.items = itemsByDoc[docno] || [];
     if (!row.Foto_Dealing_URL && fotos.length > 0) {
       row.Foto_Dealing_URL = fotos.join(' | ');
     }
@@ -502,7 +521,7 @@ function submitVendorExecution(sessionUser, payload) {
   if (!docNo) throw new Error('Nomor dokumen SPSD tidak valid.');
   const trxSheet = getSheet_(SHEETS.TRANSAKSI);
   const data = trxSheet.getDataRange().getValues();
-  const headers = data[0];
+  const headers = data[0].map(h => String(h).trim());
   const docIdx = headers.indexOf('DOCNO');
   const stIdx = headers.indexOf('Status_Alur');
 
@@ -516,6 +535,37 @@ function submitVendorExecution(sessionUser, payload) {
   if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
 
   const photoUrls = saveActivityPhotos_('EXECUTION', sessionUser.userId, payload.photos || []);
+
+  // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
+  const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
+  if (realisasi.length > 0) {
+    try {
+      const detSheet = getSheet_(SHEETS.DETAIL_ITEM);
+      const dVals = detSheet.getDataRange().getValues();
+      const dHead = dVals[0].map(h => String(h).trim());
+      const lineIdx = dHead.indexOf('Line_ID') >= 0 ? dHead.indexOf('Line_ID') : 0;
+      const docColIdx = dHead.indexOf('DOCNO') >= 0 ? dHead.indexOf('DOCNO') : 1;
+      const orderIdx = dHead.indexOf('Qty_Order') >= 0 ? dHead.indexOf('Qty_Order') : 8;
+      const pasangIdx = dHead.indexOf('Qty_Terpasang') >= 0 ? dHead.indexOf('Qty_Terpasang') : 9;
+      const sisaIdx = dHead.indexOf('Qty_Sisa') >= 0 ? dHead.indexOf('Qty_Sisa') : 11;
+
+      for (let r = 1; r < dVals.length; r++) {
+        if (String(dVals[r][docColIdx]).trim() !== docNo) continue;
+        const lId = String(dVals[r][lineIdx]).trim();
+        const match = realisasi.find(x => String(x.lineId || '').trim() === lId);
+        if (match) {
+          const qtyOrd = Number(dVals[r][orderIdx]) || 0;
+          const prevPasang = Number(dVals[r][pasangIdx]) || 0;
+          const addPasang = Number(match.qtyPasang) || 0;
+          const totalPasang = prevPasang + addPasang;
+          const sisa = Math.max(0, qtyOrd - totalPasang);
+          detSheet.getRange(r + 1, pasangIdx + 1).setValue(totalPasang);
+          detSheet.getRange(r + 1, sisaIdx + 1).setValue(sisa);
+        }
+      }
+    } catch (_) {}
+  }
+
   trxSheet.getRange(rowFound, stIdx + 1).setValue('MENUNGGU KONFIRMASI');
   return { success: true, docNo: docNo, status: 'MENUNGGU KONFIRMASI', photos: photoUrls };
 }
@@ -525,7 +575,7 @@ function confirmExecutionInternal(sessionUser, payload) {
   if (!docNo) throw new Error('Nomor dokumen SPSD tidak valid.');
   const trxSheet = getSheet_(SHEETS.TRANSAKSI);
   const data = trxSheet.getDataRange().getValues();
-  const headers = data[0];
+  const headers = data[0].map(h => String(h).trim());
   const docIdx = headers.indexOf('DOCNO');
   const stIdx = headers.indexOf('Status_Alur');
 

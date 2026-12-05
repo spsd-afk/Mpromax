@@ -104,7 +104,7 @@ function getEffectiveOutletsWithDeals() {
   const allTrx = appState.dashboardCache.transaksi || [];
 
   const scopedTrx = isVendor
-    ? allTrx.filter(t => String(t.Vendor_ID || '').trim().toUpperCase() === vendorId)
+    ? allTrx.filter(t => !vendorId || String(t.Vendor_ID || '').trim().toUpperCase() === vendorId)
     : allTrx;
 
   const outletMap = new Map();
@@ -261,3 +261,4 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
