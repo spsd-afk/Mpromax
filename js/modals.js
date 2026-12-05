@@ -878,7 +878,7 @@ function openOutletDetailModal(outletId) {
                 <h5 class="font-bold text-xs text-slate-800 mt-1">${brand} — ${prog}</h5>
                 <p class="text-[10px] text-slate-500">Periode: ${periode}${apDisplay}</p>
               </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">${status}</span>
+              ${isVendor ? "" : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${status}</span>`}
             </div>
             <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
               <span class="text-[10px] text-slate-500 truncate">Vendor: <strong class="text-slate-700">${vendorDisplay}</strong></span>
@@ -1518,6 +1518,12 @@ function printSpsdDocument(docNo) {
 }
 
 function openActionModal(docNo, status) {
+  const detailModal = document.getElementById('modalOutletDetail');
+  if (detailModal) {
+    detailModal.classList.add('hidden');
+    detailModal.style.display = 'none';
+  }
+  if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
   const allTrx = appState.dashboardCache?.transaksi || [];
   const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
   if (!trx) return alert(`Dokumen ${docNo} tidak ditemukan. Silakan muat ulang.`);
@@ -1674,7 +1680,7 @@ function openVendorExecutionModal(trx) {
               </div>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-600">Realisasi Diserahkan (Rp):</span>
-                <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-36 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
+                <input type="number" min="0" max="${sisa}" value="" placeholder="Isi jumlah..." data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-36 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
               </div>
             </div>`;
         }
@@ -1688,7 +1694,7 @@ function openVendorExecutionModal(trx) {
             </div>
             <div class="text-right">
               <span class="block text-[9px] text-slate-400 mb-0.5">Terpasang</span>
-              <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
+              <input type="number" min="0" max="${sisa}" value="" placeholder="Isi jumlah..." data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
             </div>
           </div>`;
       }).join('')
@@ -1707,7 +1713,7 @@ function openVendorExecutionModal(trx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700">03. Eksekusi Lapangan Vendor</span>
           <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
         </div>
-        <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
       </div>
 
       <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
@@ -1730,7 +1736,7 @@ function openVendorExecutionModal(trx) {
           Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mencetak SPSD atau menunggu status siap eksekusi.
         </div>
         <div>
-          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
+          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
         </div>
       ` : `
         <form onsubmit="handleSubmitVendorExec(event, '${trx.DOCNO}')" class="space-y-3">
@@ -1754,7 +1760,7 @@ function openVendorExecutionModal(trx) {
           </div>
 
           <div class="pt-2 flex gap-2">
-            <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+            <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
             <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-lg">Kirim Laporan Eksekusi</button>
           </div>
         </form>
@@ -1983,6 +1989,7 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
 
 
 
