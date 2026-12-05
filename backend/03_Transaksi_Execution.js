@@ -977,7 +977,7 @@ function getVendorExecutionPhotos(user, data) {
         if (vIdx >= 0) venId = String(tVals[r][vIdx] || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
         tHdr.forEach((h, cIdx) => {
           const hl = h.toLowerCase();
-          if (hl.includes('confirm') && (hl.includes('foto') || hl.includes('url'))) {
+          if ((hl.includes('confirm') || hl.includes('konfirm')) && (hl.includes('foto') || hl.includes('url'))) {
             pushConf(tVals[r][cIdx]);
           } else if ((hl.includes('exec') || hl.includes('pasang') || hl.includes('bukti')) && (hl.includes('foto') || hl.includes('url')) && !hl.includes('dealing')) {
             pushExec(tVals[r][cIdx]);
@@ -1006,7 +1006,7 @@ function getVendorExecutionPhotos(user, data) {
       rowStr.forEach((cell, cIdx) => {
         const hName = lHdr[cIdx] || '';
         if (cell.indexOf('http') !== -1 && !hName.includes('dealing')) {
-          if (aktVal.includes('CONFIRM')) {
+          if (aktVal.includes('CONFIRM') || aktVal.includes('KONFIRM') || hName.includes('confirm') || hName.includes('konfirm')) {
             pushConf(cell);
           } else {
             pushExec(cell);
@@ -1103,6 +1103,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 

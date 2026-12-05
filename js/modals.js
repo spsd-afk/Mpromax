@@ -1740,7 +1740,7 @@ async function printSpsdDocument(docNo) {
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
               ${fotoList.map((src, idxF) => `
                 <div style="border:1px solid #cbd5e1;border-radius:8px;padding:6px;text-align:center;background:#f8fafc;">
-                  <img src="${src}" style="width:100%;aspect-ratio:4/3;object-fit:contain;background:#0f172a;border-radius:6px;" onerror="this.style.display='none'">
+                  <img src="${src}" style="width:100%;aspect-ratio:3/4; object-fit:cover; background:#f8fafc;border-radius:6px;" onerror="this.style.display='none'">
                   <div style="font-size:10px;color:#334155;font-weight:bold;margin-top:4px;">Foto Dealing #${idxF + 1}</div>
                 </div>
               `).join("")}
@@ -2164,7 +2164,7 @@ function openInternalConfirmModal(trx) {
     <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan (FPS)</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan</span>
           <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
         </div>
         <button type="button" onclick="document.getElementById('modalInternalConf').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
@@ -2391,7 +2391,7 @@ async function printVendorExecutionDocument(docNo) {
       const payloadData = (pRes && pRes.data) ? pRes.data : pRes;
       backendStatus = String(payloadData?.statusAlur || '').trim().toUpperCase();
       const eList = payloadData?.executionPhotos || payloadData?.photos || [];
-      const cList = payloadData?.confirmationPhotos || [];
+      const cList = payloadData?.confirmationPhotos || payloadData?.confirmPhotos || [];
       if (Array.isArray(eList)) fetchedExecPhotos = eList;
       if (Array.isArray(cList)) fetchedConfPhotos = cList;
     } catch (errPhoto) {
@@ -2447,6 +2447,7 @@ async function printVendorExecutionDocument(docNo) {
   fetchedExecPhotos.forEach(u => addUnique(execPhotos, u));
   fetchedConfPhotos.forEach(u => addUnique(confPhotos, u));
   if (Array.isArray(trx.executionPhotos)) trx.executionPhotos.forEach(u => addUnique(execPhotos, u));
+  if (Array.isArray(trx.confirmationPhotos)) trx.confirmationPhotos.forEach(u => addUnique(confPhotos, u));
 
   Object.keys(trx).forEach(k => {
     const kl = k.toLowerCase();
@@ -2465,7 +2466,7 @@ async function printVendorExecutionDocument(docNo) {
     return `<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-top:8px;">` +
       list.map((src, i) => `
         <div style="border:1px solid #cbd5e1; border-radius:8px; padding:6px; text-align:center; background:#f8fafc;">
-          <img src="${src}" style="width:100%; aspect-ratio:4/3; object-fit:contain; background:#0f172a; border-radius:6px;" onerror="this.style.display='none'">
+          <img src="${src}" style="width:100%; aspect-ratio:3/4; object-fit:cover; background:#f8fafc; border-radius:6px;" onerror="this.style.display='none'">
           <div style="font-size:10px; color:#334155; font-weight:bold; margin-top:5px;">${labelPrefix} #${i + 1}</div>
         </div>
       `).join('') +
@@ -2482,9 +2483,9 @@ async function printVendorExecutionDocument(docNo) {
       </div>
       <div style="margin-top:16px;">
         <div style="font-weight:bold; font-size:12px; color:#065f46; background:#ecfdf5; padding:6px 10px; border-left:4px solid #059669; border-radius:4px;">
-          2. Dokumentasi Verifikasi & Konfirmasi Lapangan (FPS)
+          2. Dokumentasi Verifikasi & Konfirmasi Lapangan
         </div>
-        ${renderPhotoGrid(confPhotos, 'Foto Konfirmasi FPS', 'Belum ada foto konfirmasi FPS tercatat.')}
+        ${renderPhotoGrid(confPhotos, 'Foto Verifikasi Konfirmasi', 'Belum ada lampiran foto verifikasi konfirmasi.')}
       </div>
     `
     : `
@@ -2552,6 +2553,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
