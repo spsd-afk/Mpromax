@@ -1712,33 +1712,56 @@ async function printSpsdDocument(docNo) {
       </table>
 
             ${(() => {
-        const fotoList = Array.isArray(trx.fotos) && trx.fotos.length
-          ? trx.fotos
-          : String(trx.Foto_Dealing_URL || '').split('|').map(s => s.trim()).filter(Boolean);
-        if (!fotoList.length) return '';
+        const toDriveThumb = (u) => {
+          const s = String(u || "").trim();
+          const m = s.match(/[?&]id=([a-zA-Z0-9_-]+)/) || s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+          return (m && m[1]) ? ("https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1200") : s;
+        };
+        const rawList = [
+          ...(Array.isArray(serverDealPhotos) ? serverDealPhotos : []),
+          ...(Array.isArray(trx.fotos) ? trx.fotos : []),
+          ...String(trx.Foto_Dealing_URL || "").split(/[\s,;|]+/)
+        ];
+        Object.keys(trx).forEach(k => {
+          const kl = k.toLowerCase();
+          if ((kl.includes("dealing") || /^foto_?\d+$/.test(kl)) && (kl.includes("foto") || kl.includes("url"))) {
+            rawList.push(...String(trx[k] || "").split(/[\s,;|]+/));
+          }
+        });
+        const fotoList = [];
+        rawList.forEach(u => {
+          const norm = toDriveThumb(u);
+          if ((norm.startsWith("http") || norm.startsWith("data:image")) && !fotoList.includes(norm)) fotoList.push(norm);
+        });
+        if (!fotoList.length) return "";
         return `
-          <div style="margin-top:14px;">
-            <div style="font-weight:bold;margin-bottom:6px;">LAMPIRAN FOTO DEALING / LOKASI</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-              ${fotoList.map(u => `<div style="border:1px solid #cbd5e1;border-radius:6px;padding:4px;text-align:center;"><img src="${u}" style="width:100%;height:130px;object-fit:cover;border-radius:4px;"></div>`).join('')}
+          <div style="margin-top:16px;">
+            <div style="font-weight:bold;margin-bottom:8px;color:#1e293b;">LAMPIRAN FOTO SURVEY / DEALING OUTLET</div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              ${fotoList.map((src, idxF) => `
+                <div style="border:1px solid #cbd5e1;border-radius:8px;padding:6px;text-align:center;background:#f8fafc;">
+                  <img src="${src}" style="width:100%;aspect-ratio:4/3;object-fit:contain;background:#0f172a;border-radius:6px;" onerror="this.style.display='none'">
+                  <div style="font-size:10px;color:#334155;font-weight:bold;margin-top:4px;">Foto Dealing #${idxF + 1}</div>
+                </div>
+              `).join("")}
             </div>
           </div>`;
       })()}
 
       ${(() => {
-        const afpsName = trx.AFPS_Name || trx.Created_By_Name || trx.Nama_AFPS || trx.Sales_Name || trx.Created_By || (appState.sessionUser && appState.sessionUser.name) || 'AFPS';
-        const cleanVendorOnly = String(vendorLabel || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Vendor';
+        const afpsName = trx.AFPS_Name || trx.Created_By_Name || trx.Nama_AFPS || trx.Sales_Name || trx.Created_By || (appState.sessionUser && appState.sessionUser.name) || "AFPS";
+        const cleanVendorOnly = String(vendorLabel || "").replace(/\s*\([^)]*\)\s*$/, "").trim() || "Vendor";
         return `
-      <div class="sign-grid">
-        <div>
-          <div style="font-size:11px;color:#475569;">Diajukan Oleh (AFPS),</div>
-          <div class="sign-box">${afpsName}</div>
-        </div>
-        <div>
-          <div style="font-size:11px;color:#475569;">Diterima Oleh (Vendor),</div>
-          <div class="sign-box">${cleanVendorOnly}</div>
-        </div>
-      </div>`;
+          <div class="sign-grid">
+            <div>
+              <div style="font-size:11px;color:#475569;">Dibuat / Disetujui Oleh,</div>
+              <div class="sign-box">${afpsName}</div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:#475569;">Diterima & Dilaksanakan Oleh,</div>
+              <div class="sign-box">${cleanVendorOnly}</div>
+            </div>
+          </div>`;
       })()}
     </body>
     </html>
@@ -2529,6 +2552,8 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
+
 
 
 
