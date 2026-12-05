@@ -167,27 +167,42 @@ function updateStats() {
   const executedCount = activeTrx.filter(isExecuted).length;
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
 
+  const quickSec = document.getElementById('quickAccessSection');
+  if (quickSec) quickSec.style.display = 'none';
+
   const homeEl = document.getElementById('viewHome');
   if (!homeEl) return;
 
-  homeEl.querySelectorAll('div, span').forEach(el => {
-    const t = (el.textContent || '').trim();
-    if (/^0[1-4]$/.test(t) && el.children.length === 0) {
-      const card = el.closest('[class*="rounded"]') || el.parentElement;
-      if (card && card.parentElement && card.parentElement.children.length === 4) {
-        card.parentElement.style.display = 'none';
-      } else if (card) {
-        card.style.display = 'none';
-      }
+  const vals = [totalOutlets, totalDealing, executedCount, completedCount];
+  const labels = ['outlet', 'dealing', 'execution', 'confirm'];
+
+  homeEl.querySelectorAll('div').forEach(el => {
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (txt.includes('akses cepat lapangan')) {
+      const box = el.closest('section, div[id], div.px-4, div.mt-4') || el.parentElement;
+      if (box) box.style.display = 'none';
+    }
+    if (/total dokumen aktif/i.test(txt) && el.children.length <= 3) {
+      const numLeaf = Array.from(el.querySelectorAll('div, span, p, strong')).find(n => n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim()));
+      if (numLeaf) numLeaf.textContent = String(totalDealing);
     }
   });
 
-  const totalEl = Array.from(homeEl.querySelectorAll('div, span, p, strong')).find(el => {
+  const labelNodes = Array.from(homeEl.querySelectorAll('div, span, p')).filter(el => {
     if (el.children.length > 0) return false;
-    const raw = (el.textContent || '').trim();
-    return /total dokumen aktif/i.test(el.parentElement?.textContent || '') && /^\d+$/.test(raw);
+    const t = (el.textContent || '').trim().toLowerCase();
+    return labels.includes(t);
   });
-  if (totalEl) totalEl.textContent = String(totalDealing);
+
+  labelNodes.forEach((lblEl, i) => {
+    const idx = labels.indexOf((lblEl.textContent || '').trim().toLowerCase());
+    const val = vals[idx >= 0 ? idx : i];
+    if (val === undefined) return;
+    const col = lblEl.parentElement;
+    if (!col) return;
+    const numEl = Array.from(col.querySelectorAll('div, span, p, strong')).find(n => n !== lblEl && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim()));
+    if (numEl) numEl.textContent = String(val);
+  });
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -290,6 +305,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
