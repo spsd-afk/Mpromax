@@ -517,3 +517,453 @@ function openActionModal(trxId, status) {
   alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
 
+
+let selectedDealingPhotos = [];
+let dealingItemRows = [];
+
+function openOutletDetailModal(outletId) {
+  const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
+  const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
+  if (!outlet) {
+    alert('Data outlet tidak ditemukan.');
+    return;
+  }
+
+  const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
+  const deals = Array.isArray(outlet.deals) ? outlet.deals : [];
+
+  let modal = document.getElementById('modalOutletDetail');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalOutletDetail';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+
+  const dealsHtml = deals.length
+    ? deals.map(d => {
+        const docNo = d.DOCNO || '-';
+        const status = d.Status_Alur || 'MENUNGGU VERIFIKASI';
+        const brand = d.Brand || '-';
+        const prog = d.Jenis_Program || d.Status_Dealing || '-';
+        const periode = (d.Contract_Start && d.Contract_End) ? `${d.Contract_Start} s/d ${d.Contract_End}` : '-';
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-extrabold font-mono text-red-700 bg-red-50 border border-red-100 px-2 py-0.5 rounded-md">${docNo}</span>
+                <h5 class="font-bold text-xs text-slate-800 mt-1">${brand} — ${prog}</h5>
+                <p class="text-[10px] text-slate-500">Periode: ${periode}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-slate-700">${status}</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between">
+              <span class="text-[10px] text-slate-500">Vendor: <strong class="text-slate-700">${d.Vendor_ID || 'Belum ditunjuk'}</strong></span>
+              <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">
+                Pilih & Proses
+              </button>
+            </div>
+          </div>`;
+      }).join('')
+    : `
+      <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
+        <p class="text-xs font-semibold text-slate-500">Belum ada dokumen Dealing (SPSD)</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">${isVendor ? 'Belum ada SPK/SPSD yang diterbitkan untuk akun Anda di outlet ini.' : 'Klik tombol "+ Buat Dealing Baru" di bawah untuk mengajukan SPSD.'}</p>
+      </div>`;
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4">
+      <div class="flex items-start justify-between pb-3 border-b border-slate-100 sticky top-0 bg-white z-10">
+        <div>
+          <span class="text-[11px] font-extrabold font-mono text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md">${outlet.Outlet_ID}</span>
+          <h3 class="text-base font-extrabold text-slate-900 mt-1.5">${outlet.Nama_Outlet}</h3>
+          <p class="text-[11px] text-slate-500">${outlet.Alamat_Lengkap || `${outlet.Kecamatan || ''}, ${outlet.Kab_Kota || ''}`}</p>
+        </div>
+        <button type="button" onclick="closeOutletDetailModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-100 text-[11px]">
+        <div>
+          <span class="text-slate-400 block">Tipe Outlet</span>
+          <strong class="text-slate-700">${outlet.Tipe_Outlet || '-'}</strong>
+        </div>
+        <div>
+          <span class="text-slate-400 block">PIC / Kontak</span>
+          <strong class="text-slate-700">${outlet.PIC_Name || '-'} (${outlet.Contact_Person || '-'})</strong>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Kode Dealing / SPSD (${deals.length})</h4>
+          ${isVendor ? '' : `<button type="button" onclick="openDealingModalForOutlet('${outlet.Outlet_ID}')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold shadow-sm">+ Buat Dealing Baru</button>`}
+        </div>
+        <div class="space-y-2.5">
+          ${dealsHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function closeOutletDetailModal() {
+  const modal = document.getElementById('modalOutletDetail');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+function ensureDealingModalDom() {
+  let modal = document.getElementById('modalDealing');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalDealing';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 hidden';
+
+  if (!modal.dataset.rendered) {
+    modal.innerHTML = `
+      <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 sticky top-0 bg-white z-10">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">02. Pengajuan SPSD</span>
+            <h3 class="text-base font-extrabold text-slate-900">Form Dealing Outlet</h3>
+          </div>
+          <button type="button" onclick="closeDealingModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <form id="formSubmitSpsd" onsubmit="handleSubmitSpsd(event)" class="space-y-3.5 mt-4 text-xs">
+          <input type="hidden" id="dealOutletId">
+          <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-100">
+            <span id="dealOutletIdBadge" class="text-[10px] font-bold font-mono text-blue-700 bg-white px-2 py-0.5 rounded-md border border-blue-200">-</span>
+            <h4 id="dealOutletNameLabel" class="font-extrabold text-slate-800 text-sm mt-1">-</h4>
+            <p id="dealOutletAddrLabel" class="text-[11px] text-slate-500">-</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Status Negosiasi *</label>
+              <select id="dealStatus" onchange="toggleDealingStatusFields()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                <option value="DEALING">DEALING (SETUJU)</option>
+                <option value="NON DEALING">NON DEALING (TOLAK)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Brand *</label>
+              <input id="dealBrand" list="catalogBrandList" type="text" required placeholder="Contoh: ULTRA MILK" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 uppercase">
+              <datalist id="catalogBrandList"></datalist>
+            </div>
+          </div>
+
+          <div id="nonDealingReasonBox" class="hidden">
+            <label class="block font-bold text-rose-700 mb-1">Alasan Non-Dealing *</label>
+            <input id="dealAlasanNon" type="text" placeholder="Jelaskan alasan toko menolak kerja sama..." class="w-full px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40">
+          </div>
+
+          <div id="dealingDetailFields" class="space-y-3.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Jenis Program *</label>
+              <input id="dealProgram" list="catalogProgramList" type="text" required placeholder="Contoh: BRANDING TOKO / SEWA PAJANG" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 uppercase">
+              <datalist id="catalogProgramList"></datalist>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Tipe Branding</label>
+                <select id="dealBrandingType" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[11px]">
+                  <option value="NEW BRANDING">NEW BRANDING</option>
+                  <option value="REBRANDING">REBRANDING</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Take Over?</label>
+                <select id="dealTakeOver" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[11px]">
+                  <option value="TIDAK">TIDAK</option>
+                  <option value="YA">YA</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Blocking</label>
+                <select id="dealBlockingType" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[11px]">
+                  <option value="BLOCKING">BLOCKING</option>
+                  <option value="NON BLOCKING">NON BLOCKING</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Mulai Kontrak *</label>
+                <input id="dealStart" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Akhir Kontrak *</label>
+                <input id="dealEnd" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Target Omzet / Bulan (Rp)</label>
+              <input id="dealOmzet" type="number" min="0" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-slate-700">Rincian Material & Kompensasi</span>
+                <button type="button" onclick="addDealingItemRow()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">+ Tambah Item</button>
+              </div>
+              <div id="dealingItemsContainer" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Catatan Dealing</label>
+            <textarea id="dealNote" rows="2" placeholder="Catatan tambahan kesepakatan dengan pemilik toko..." class="w-full px-3 py-2 rounded-xl border border-slate-200"></textarea>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="font-bold text-slate-700">Foto Bukti Dealing / Form SPSD * <span id="dealPhotoBadge" class="text-blue-600">(0/10)</span></label>
+              <span class="text-[10px] text-slate-500">Auto-kompres ≤ 100 KB</span>
+            </div>
+            <div class="flex gap-2">
+              <label class="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-700 font-semibold text-center cursor-pointer border border-blue-200">
+                + Ambil Kamera
+                <input type="file" accept="image/*" capture="environment" onchange="handleAddDealingPhotos(this)" class="hidden">
+              </label>
+              <label class="flex-1 py-2 px-3 rounded-xl bg-white text-slate-700 font-semibold text-center cursor-pointer border border-slate-200">
+                + Pilih Galeri
+                <input type="file" accept="image/*" multiple onchange="handleAddDealingPhotos(this)" class="hidden">
+              </label>
+            </div>
+            <div id="dealPhotoPreviewList" class="grid grid-cols-4 gap-2 pt-1"></div>
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="closeDealingModal()" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+            <button type="submit" class="w-2/3 py-3 rounded-xl bg-blue-600 text-white font-bold shadow-lg shadow-blue-200">Ajukan SPSD</button>
+          </div>
+        </form>
+      </div>
+    `;
+    modal.dataset.rendered = '1';
+  }
+  return modal;
+}
+
+function populateDealingCatalogs() {
+  const cats = appState.catalogs || {};
+  const brandList = document.getElementById('catalogBrandList');
+  const progList = document.getElementById('catalogProgramList');
+
+  if (brandList && Array.isArray(cats.brands)) {
+    brandList.innerHTML = cats.brands.map(b => `<option value="${b.Nama_Brand || b.brand || b}">`).join('');
+  }
+  if (progList && Array.isArray(cats.programs)) {
+    progList.innerHTML = cats.programs.map(p => `<option value="${p.Nama_Program || p.program || p}">`).join('');
+  }
+}
+
+function toggleDealingStatusFields() {
+  const isNon = document.getElementById('dealStatus')?.value === 'NON DEALING';
+  document.getElementById('nonDealingReasonBox')?.classList.toggle('hidden', !isNon);
+  document.getElementById('dealingDetailFields')?.classList.toggle('hidden', isNon);
+  const progInp = document.getElementById('dealProgram');
+  const startInp = document.getElementById('dealStart');
+  const endInp = document.getElementById('dealEnd');
+  if (progInp) progInp.required = !isNon;
+  if (startInp) startInp.required = !isNon;
+  if (endInp) endInp.required = !isNon;
+}
+
+function addDealingItemRow() {
+  dealingItemRows.push({
+    kategori: 'Material Branding',
+    namaItem: '',
+    dimensiL: '',
+    dimensiW: '',
+    dimensiH: '',
+    satuan: 'PCS',
+    qty: 1
+  });
+  renderDealingItemRows();
+}
+
+function removeDealingItemRow(idx) {
+  dealingItemRows.splice(idx, 1);
+  renderDealingItemRows();
+}
+
+function updateDealingItemField(idx, field, val) {
+  if (dealingItemRows[idx]) dealingItemRows[idx][field] = val;
+}
+
+function renderDealingItemRows() {
+  const box = document.getElementById('dealingItemsContainer');
+  if (!box) return;
+  if (!dealingItemRows.length) {
+    box.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Klik "+ Tambah Item" untuk mengisi material/kompensasi.</p>';
+    return;
+  }
+
+  box.innerHTML = dealingItemRows.map((it, idx) => `
+    <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <select onchange="updateDealingItemField(${idx}, 'kategori', this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
+          <option value="Material Branding" ${it.kategori === 'Material Branding' ? 'selected' : ''}>Material Branding</option>
+          <option value="Kompensasi" ${it.kategori === 'Kompensasi' ? 'selected' : ''}>Kompensasi</option>
+        </select>
+        <button type="button" onclick="removeDealingItemRow(${idx})" class="text-rose-600 font-bold text-xs px-1.5">Hapus</button>
+      </div>
+      <input type="text" value="${it.namaItem}" oninput="updateDealingItemField(${idx}, 'namaItem', this.value)" placeholder="Nama Item (misal: Spanduk / Rak / Cashback)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+      <div class="grid grid-cols-5 gap-1.5">
+        <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px] uppercase">
+        <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold">
+      </div>
+    </div>
+  `).join('');
+}
+
+async function handleAddDealingPhotos(inputEl) {
+  const files = Array.from(inputEl.files || []);
+  inputEl.value = '';
+  if (!files.length) return;
+  const remaining = 10 - selectedDealingPhotos.length;
+  if (remaining <= 0) return alert('Maksimal 10 foto.');
+
+  for (const f of files.slice(0, remaining)) {
+    const comp = await compressImageUnder100KB(f, 100 * 1024);
+    selectedDealingPhotos.push(comp);
+  }
+  renderDealingPhotoPreviews();
+}
+
+function removeDealingPhoto(idx) {
+  selectedDealingPhotos.splice(idx, 1);
+  renderDealingPhotoPreviews();
+}
+
+function renderDealingPhotoPreviews() {
+  const listEl = document.getElementById('dealPhotoPreviewList');
+  const badgeEl = document.getElementById('dealPhotoBadge');
+  if (badgeEl) badgeEl.textContent = `(${selectedDealingPhotos.length}/10)`;
+  if (!listEl) return;
+  listEl.innerHTML = selectedDealingPhotos.map((p, idx) => `
+    <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+      <img src="${p.dataUrl}" class="w-full h-full object-cover">
+      <span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-slate-900/75 text-white text-[9px]">${p.sizeKB}KB</span>
+      <button type="button" onclick="removeDealingPhoto(${idx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">✕</button>
+    </div>
+  `).join('');
+}
+
+function openDealingModalForOutlet(outletId) {
+  const outlet = (appState.outletList || []).find(o => (o.Outlet_ID || o.outletId) === outletId);
+  if (!outlet) return alert('Data outlet tidak ditemukan. Silakan tekan tombol refresh.');
+
+  const modal = ensureDealingModalDom();
+  populateDealingCatalogs();
+
+  document.getElementById('dealOutletId').value = outletId;
+  document.getElementById('dealOutletIdBadge').textContent = outletId;
+  document.getElementById('dealOutletNameLabel').textContent = outlet.Nama_Outlet || outlet.namaOutlet || '-';
+  document.getElementById('dealOutletAddrLabel').textContent = `${outlet.Kecamatan || ''}, ${outlet.Kab_Kota || ''}`;
+
+  const today = new Date().toISOString().split('T')[0];
+  const nextYear = new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0];
+  document.getElementById('dealStart').value = today;
+  document.getElementById('dealEnd').value = nextYear;
+
+  selectedDealingPhotos = [];
+  dealingItemRows = [{ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: 1 }];
+  renderDealingPhotoPreviews();
+  renderDealingItemRows();
+  toggleDealingStatusFields();
+
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+}
+
+function closeDealingModal() {
+  const modal = document.getElementById('modalDealing');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
+}
+
+async function handleSubmitSpsd(e) {
+  e.preventDefault();
+  if (!selectedDealingPhotos.length) {
+    alert('Harap lampirkan minimal 1 foto bukti dealing.');
+    return;
+  }
+
+  const outletId = document.getElementById('dealOutletId').value;
+  const statusDealing = document.getElementById('dealStatus').value;
+  const cleanItems = statusDealing === 'DEALING'
+    ? dealingItemRows.filter(it => it.namaItem.trim()).map(it => ({
+        kategori: it.kategori,
+        namaItem: it.namaItem.trim().toUpperCase(),
+        dimensiL: it.dimensiL || '-',
+        dimensiW: it.dimensiW || '-',
+        dimensiH: it.dimensiH || '-',
+        satuan: (it.satuan || 'PCS').toUpperCase(),
+        qty: Number(it.qty) || 1
+      }))
+    : [];
+
+  const payload = {
+    outletId: outletId,
+    statusDealing: statusDealing,
+    alasanNonDealing: document.getElementById('dealAlasanNon').value.trim(),
+    brand: document.getElementById('dealBrand').value.trim().toUpperCase(),
+    jenisProgram: document.getElementById('dealProgram').value.trim().toUpperCase(),
+    brandingType: document.getElementById('dealBrandingType').value,
+    takeOver: document.getElementById('dealTakeOver').value,
+    blockingType: document.getElementById('dealBlockingType').value,
+    contractStart: document.getElementById('dealStart').value,
+    contractEnd: document.getElementById('dealEnd').value,
+    omzetTarget: document.getElementById('dealOmzet').value || '0',
+    noteDealing: document.getElementById('dealNote').value.trim(),
+    items: cleanItems,
+    photos: selectedDealingPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
+      fileName, mimeType, base64, dataUrl
+    }))
+  };
+
+  toggleGlobalSaveLock(true, 'Mengirim pengajuan SPSD & mengunggah foto...');
+  try {
+    const res = await callGasApi('submitSPSD', {
+      user: appState.sessionUser,
+      ...payload
+    });
+
+    const docNo = res.docNo || res.data?.docNo || 'TERDAFTAR';
+    e.target.reset();
+    closeDealingModal();
+
+    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
+    else if (typeof loadDashboardData === 'function') await loadDashboardData();
+
+    toggleGlobalSaveLock(false);
+    // Buka kembali detail outlet sehingga kode Dealing baru langsung terlihat di dalam outlet
+    openOutletDetailModal(outletId);
+    showOutletSuccessModal({
+      outletId: docNo,
+      namaOutlet: document.getElementById('dealOutletNameLabel').textContent,
+      tipeOutlet: `${payload.brand} • ${payload.statusDealing}`,
+      kabKota: payload.jenisProgram || 'NON DEALING',
+      provinsi: `OUTLET ${outletId}`,
+      photoCount: selectedDealingPhotos.length
+    });
+  } catch (err) {
+    toggleGlobalSaveLock(false);
+    alert(err.message || 'Gagal mengajukan SPSD.');
+  }
+}
