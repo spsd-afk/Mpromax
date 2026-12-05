@@ -803,6 +803,7 @@ function submitVendorExecution(sessionUser, payload) {
   } catch (_) {}
   const _outCode = String((payload && (payload.outletId || payload.Outlet_ID)) || (data[rowFound - 1][headers.indexOf('Outlet_ID')] || '')).trim();
   const _venId   = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
+  const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
   const _gpsExec = (payload && payload.lat && payload.lng) ? ('GPS: ' + Number(payload.lat).toFixed(6) + ', ' + Number(payload.lng).toFixed(6)) : 'GPS Browser Terverifikasi';
   const _ringkasanExec = realisasi.map(x => (x.namaItem || x.lineId || 'Item') + ': ' + (x.qtyPasang || 0)).join('; ');
   appendExecutionConfirmLog_(trxSheet, docNo, _outCode, _venId, 'EXECUTION', 'MENUNGGU KONFIRMASI', photoUrls, {
@@ -812,7 +813,7 @@ function submitVendorExecution(sessionUser, payload) {
   });
 
   // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
-  const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
+  
   if (realisasi.length > 0) {
     try {
       const detSheet = getSheet_(SHEETS.DETAIL_ITEM);
@@ -1095,6 +1096,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 

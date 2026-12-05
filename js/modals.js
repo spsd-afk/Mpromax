@@ -146,7 +146,7 @@ function openMasterReviseModal(docNo) {
     modal.id = 'modalMasterRevise';
     document.body.appendChild(modal);
   }
-  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto'; modal.className = 'fixed inset-0 z-[80] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
 
   const vendors = (appState.catalogs && Array.isArray(appState.catalogs.vendors)) ? appState.catalogs.vendors : [];
   const vendorOpts = vendors.map(v => `<option value="${v.Vendor_ID}" ${String(v.Vendor_ID) === String(trx.Vendor_ID) ? 'selected' : ''}>${v.Nama_Vendor} (${v.Vendor_ID})</option>`).join('');
@@ -999,7 +999,7 @@ function openOutletDetailModal(outletId) {
                     if (isDoneExec) {
                       return `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shrink-0 shadow-sm">${status === 'COMPLETED' ? '🖨️ Dokumentasi Lengkap' : '🖨️ Cetak Bukti Eksekusi'}</button>`;
                     }
-                    return `<button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-semibold shrink-0">Eksekusi Lapangan</button>`;
+                    return `<button type="button" onclick="event.stopPropagation(); openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-semibold shrink-0">Eksekusi Lapangan</button>`;
                   }
                   const docPrintBtn = (status === 'COMPLETED' || status === 'MENUNGGU KONFIRMASI')
                     ? `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold shrink-0">${status === 'COMPLETED' ? '🖨️ Dokumentasi Lengkap' : '🖨️ Bukti Eksekusi'}</button>`
@@ -1007,7 +1007,7 @@ function openOutletDetailModal(outletId) {
                   return `
                     <button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">🖨️ Cetak SPSD</button>
                     ${docPrintBtn}
-                    <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">Pilih & Proses</button>
+                    <button type="button" onclick="event.stopPropagation(); openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">Pilih & Proses</button>
                   `;
                 })()}
               </div> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
@@ -1270,7 +1270,7 @@ function openItemCatalogSlicer(idx) {
 }
 
 function addDealingItemRow() {
-  dealingItemRows.push({ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: 1 });
+  dealingItemRows.push({ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: '' });
   renderDealingItemRows();
 }
 
@@ -1290,6 +1290,33 @@ function updateDealingItemField(idx, field, val) {
   if (dealingItemRows[idx]) dealingItemRows[idx][field] = val;
 }
 
+function openSatuanSlicer(idx) {
+  const it = dealingItemRows[idx];
+  if (!it) return;
+  const satuanList = [
+    { value: 'PCS', label: 'PCS (Pieces / Satuan)' },
+    { value: 'KARTON', label: 'KARTON' },
+    { value: 'DUS', label: 'DUS / BOX' },
+    { value: 'GALON', label: 'GALON' },
+    { value: 'PACK', label: 'PACK' },
+    { value: 'BOTOL', label: 'BOTOL' },
+    { value: 'UNIT', label: 'UNIT' },
+    { value: 'SET', label: 'SET' },
+    { value: 'LEMBAR', label: 'LEMBAR' },
+    { value: 'METER', label: 'METER' }
+  ];
+  openModernSlicerPicker({
+    title: 'Pilih Satuan Barang',
+    subtitle: it.namaItem || 'Kompensasi Barang',
+    items: satuanList,
+    selectedValue: it.satuan || 'PCS',
+    onSelect: (chosen) => {
+      dealingItemRows[idx].satuan = chosen.value;
+      renderDealingItemRows();
+    }
+  });
+}
+
 function renderDealingItemRows() {
   const box = document.getElementById('dealingItemsContainer');
   if (!box) return;
@@ -1297,8 +1324,6 @@ function renderDealingItemRows() {
     box.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Klik "+ Tambah Item" untuk memilih material/kompensasi.</p>';
     return;
   }
-
-  const satuanOptions = ['PCS', 'KARTON', 'DUS', 'GALON', 'BOX', 'PACK', 'BOTOL', 'UNIT', 'SET', 'LAINNYA'];
 
   box.innerHTML = dealingItemRows.map((it, idx) => {
     const isMat = it.kategori === 'Material Branding';
@@ -1311,24 +1336,16 @@ function renderDealingItemRows() {
       it.dimensiL = '-';
       it.dimensiW = '-';
       it.dimensiH = '-';
-      if (!it._freshInitialized) {
-        it._freshInitialized = true;
-        if (String(it.qty) === '1' || it.qty === 1) it.qty = '';
-      }
     } else if (!isMat) {
-      it._freshInitialized = false;
       it.dimensiL = '-';
       it.dimensiW = '-';
       it.dimensiH = '-';
       if (!it.satuan || satUpper === 'RUPIAH') it.satuan = 'PCS';
-      if (it.qty === '' || it.qty === undefined || it.qty === null) it.qty = 1;
-    } else {
-      it._freshInitialized = false;
-      if (it.qty === '' || it.qty === undefined || it.qty === null) it.qty = 1;
     }
 
-    const nominalVal = Number(it.qty) || 0;
-    const formattedRp = nominalVal > 0 ? ('Rp ' + nominalVal.toLocaleString('id-ID')) : 'Rp 0';
+    const rawDigits = String(it.qty || '').replace(/\D/g, '');
+    const nominalVal = Number(rawDigits) || 0;
+    const displayRp = nominalVal > 0 ? ('Rp ' + nominalVal.toLocaleString('id-ID')) : '';
 
     let fieldsHtml = '';
     if (isFreshMoney) {
@@ -1336,31 +1353,27 @@ function renderDealingItemRows() {
         <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
           <div class="flex items-center justify-between">
             <label class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-900">Nominal Fresh Money (Rupiah)</label>
-            <span class="text-[11px] font-extrabold text-emerald-700" id="freshNominalPreview_${idx}">${formattedRp}</span>
+            <span class="text-[10px] font-semibold text-emerald-700">Format Otomatis</span>
           </div>
-          <div class="relative">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-emerald-700">Rp</span>
-            <input type="number" min="1" step="1" value="${it.qty === 0 ? '' : (it.qty || '')}"
-              oninput="updateDealingItemField(${idx}, 'qty', this.value); const p=document.getElementById('freshNominalPreview_${idx}'); if(p) p.textContent='Rp '+(Number(this.value)||0).toLocaleString('id-ID');"
-              placeholder="Ketik nominal rupiah (contoh: 20000000)"
-              class="w-full pl-9 pr-3 py-2 rounded-lg border border-emerald-300 bg-white text-right text-xs font-extrabold text-emerald-950 focus:outline-none focus:border-emerald-600">
-          </div>
+          <input type="text" inputmode="numeric" value="${displayRp}"
+            oninput="formatRupiahInput(this); updateDealingItemField(${idx}, 'qty', this.dataset.rawNumber || '');"
+            placeholder="Ketik nominal (contoh: 20.000.000)"
+            class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-white text-right text-xs font-extrabold text-emerald-950 focus:outline-none focus:border-emerald-600">
         </div>`;
     } else if (!isMat) {
       const currentSat = String(it.satuan || 'PCS').toUpperCase();
-      const optsList = satuanOptions.includes(currentSat) ? satuanOptions : [currentSat, ...satuanOptions];
-      const selectOptsHtml = optsList.map(opt => `<option value="${opt}" ${opt === currentSat ? 'selected' : ''}>${opt}</option>`).join('');
       fieldsHtml = `
         <div class="grid grid-cols-2 gap-2">
           <div>
             <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Satuan Barang</span>
-            <select onchange="updateDealingItemField(${idx}, 'satuan', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] uppercase font-bold bg-slate-50 text-slate-800 focus:outline-none focus:border-blue-500">
-              ${selectOptsHtml}
-            </select>
+            <button type="button" onclick="openSatuanSlicer(${idx})" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/80 hover:border-blue-400 flex items-center justify-between text-left">
+              <span class="text-[11px] font-extrabold text-slate-800">${currentSat}</span>
+              <span class="text-slate-400 text-[10px]">▼</span>
+            </button>
           </div>
           <div>
             <span class="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">Jumlah (Qty)</span>
-            <input type="number" min="1" step="1" value="${it.qty || ''}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-right">
+            <input type="number" min="1" step="1" value="${it.qty === 0 ? '' : (it.qty || '')}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Isi jumlah..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-[11px] font-bold text-right bg-white">
           </div>
         </div>`;
     } else {
@@ -1370,7 +1383,7 @@ function renderDealingItemRows() {
           <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
           <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
           <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] uppercase font-semibold bg-slate-50">
-          <input type="number" min="1" step="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+          <input type="number" min="1" step="1" value="${it.qty === 0 ? '' : (it.qty || '')}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold text-right">
         </div>`;
     }
 
@@ -1457,7 +1470,7 @@ function openDealingModalForOutlet(outletId) {
   document.getElementById('dealEnd').value = nextYear;
 
   selectedDealingPhotos = [];
-  dealingItemRows = [{ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: 1 }];
+  dealingItemRows = [{ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: '' }];
   renderDealingPhotoPreviews();
   renderDealingItemRows();
 
@@ -1704,16 +1717,21 @@ function printSpsdDocument(docNo) {
           </div>`;
       })()}
 
+      ${(() => {
+        const afpsName = trx.AFPS_Name || trx.Created_By_Name || trx.Nama_AFPS || trx.Sales_Name || trx.Created_By || (appState.sessionUser && appState.sessionUser.name) || 'AFPS';
+        const cleanVendorOnly = String(vendorLabel || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Vendor';
+        return `
       <div class="sign-grid">
         <div>
-          <div style="font-size:11px;color:#475569;">Diajukan Oleh,</div>
-          <div class="sign-box">AFPS</div>
+          <div style="font-size:11px;color:#475569;">Diajukan Oleh (AFPS),</div>
+          <div class="sign-box">${afpsName}</div>
         </div>
         <div>
-          <div style="font-size:11px;color:#475569;">Diterima Oleh,</div>
-          <div class="sign-box">Vendor (${vendorLabel})</div>
+          <div style="font-size:11px;color:#475569;">Diterima Oleh (Vendor),</div>
+          <div class="sign-box">${cleanVendorOnly}</div>
         </div>
-      </div>
+      </div>`;
+      })()}
     </body>
     </html>
   `);
@@ -1862,7 +1880,7 @@ function openVendorExecutionModal(trx) {
     modal.id = 'modalVendorExec';
     document.body.appendChild(modal);
   }
-  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto'; modal.className = 'fixed inset-0 z-[80] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
 
   const items = Array.isArray(trx.items) ? trx.items : [];
   const itemsHtml = items.length
@@ -1883,7 +1901,7 @@ function openVendorExecutionModal(trx) {
               </div>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-600">Realisasi Diserahkan (Rp):</span>
-                <input type="number" min="0" max="${sisa}" value="" placeholder="Isi jumlah..." data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-36 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
+                <input type="text" inputmode="numeric" value="" placeholder="Rp 0" data-line-id="${lineId}" data-nama="${nama}" oninput="formatRupiahInput(this)" data-is-fresh="1" class="vendor-qty-inp w-40 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
               </div>
             </div>`;
         }
@@ -1995,11 +2013,14 @@ async function handleSubmitVendorExec(e, docNo) {
   e.preventDefault();
   if (!selectedVendorExecPhotos.length) return alert('Harap ambil minimal 1 foto bukti pemasangan.');
 
-  const realisasiItems = Array.from(document.querySelectorAll('.vendor-qty-inp')).map(inp => ({
-    lineId: inp.dataset.lineId,
-    namaItem: inp.dataset.nama,
-    qtyPasang: Number(inp.value) || 0
-  }));
+  const realisasiItems = Array.from(document.querySelectorAll('.vendor-qty-inp')).map(inp => {
+    const rawDigits = String(inp.dataset.rawNumber || inp.value || '').replace(/\D/g, '');
+    return {
+      lineId: inp.dataset.lineId,
+      namaItem: inp.dataset.nama,
+      qtyPasang: Number(rawDigits) || 0
+    };
+  });
 
   toggleGlobalSaveLock(true, 'Mengunci GPS & mengirim bukti pemasangan...');
   navigator.geolocation.getCurrentPosition(
@@ -2055,7 +2076,7 @@ function openInternalConfirmModal(trx) {
     document.body.appendChild(modal);
   }
   modal.style.display = 'flex';
-  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+  modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto'; modal.className = 'fixed inset-0 z-[80] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
 
   const items = Array.isArray(trx.items) ? trx.items : [];
   const itemRowsHtml = items.length ? items.map((it, idx) => {
@@ -2489,6 +2510,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 

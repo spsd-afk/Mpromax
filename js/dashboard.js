@@ -1,4 +1,11 @@
-﻿function applyRoleDashboardLayout() {
+﻿function isAnyActionModalOpen_() {
+  const ids = ['modalVendorExec', 'modalInternalConf', 'modalDealing', 'modalOutlet', 'modalOutletDetail', 'modalReadOnlySpsd'];
+  return ids.some(id => {
+    const el = document.getElementById(id);
+    return el && el.style.display !== 'none' && !el.classList.contains('hidden');
+  });
+}
+function applyRoleDashboardLayout() {
   const isVendor = typeof isVendorUser === 'function' && isVendorUser();
   const quickSec = document.getElementById('quickAccessSection');
   const chipCont = document.getElementById('chipContainer');
@@ -261,6 +268,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
