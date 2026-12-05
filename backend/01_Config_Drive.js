@@ -122,9 +122,10 @@ function saveActivityPhotos_(aktivitas, actorId, photosArray) {
     DEALING: 'FOLDER_DEALING_ID',
     EXECUTION: (PropertiesService.getScriptProperties().getProperty('FOLDER_PEMASANGAN_ID') || PropertiesService.getScriptProperties().getProperty('FOLDER_EXECUTION_ID') || getProp_('FOLDER_DEALING_ID')),
     EXEC: 'FOLDER_EXECUTION_ID',
-    CONF: 'FOLDER_CONFIRMATION_ID'
+    CONF: 'FOLDER_CONFIRMATION_ID',
+    CONFIRMATION: (PropertiesService.getScriptProperties().getProperty('FOLDER_CONFIRMATION_ID') || PropertiesService.getScriptProperties().getProperty('FOLDER_PEMASANGAN_ID') || PropertiesService.getScriptProperties().getProperty('FOLDER_EXECUTION_ID') || getProp_('FOLDER_DEALING_ID'))
   };
-  const propKey = folderKeyMap[aktivitas];
+  const propKey = folderKeyMap[String(aktivitas || "").trim().toUpperCase()];
   if (!propKey) throw new Error('Jenis aktivitas foto tidak valid: ' + aktivitas);
 
   const resolvedFolderId = String(propKey || "").indexOf("FOLDER_") === 0 ? getProp_(propKey) : (getProp_(propKey) || propKey); const folder = DriveApp.getFolderById(resolvedFolderId);
@@ -172,6 +173,7 @@ function getInitialMasterData() {
     }))
   };
 }
+
 
 
 
