@@ -456,15 +456,11 @@ function ensureOutletModalDom() {
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Tipe Outlet *</label>
-              <select id="outTipe" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-rose-500">
-                <option value="">-- Pilih Tipe --</option>
-                <option value="GT - GROSIR">GT - Grosir</option>
-                <option value="GT - SEMI GROSIR">GT - Semi Grosir</option>
-                <option value="GT - RETAIL / WARUNG">GT - Retail / Warung</option>
-                <option value="MTI - MINIMARKET LOKAL">MTI - Minimarket Lokal</option>
-                <option value="KANTIN / HOREKA">Kantin / Horeka</option>
-                <option value="LAINNYA">Lainnya</option>
-              </select>
+              <input id="outTipe" type="hidden" required>
+              <button type="button" onclick="openTipeOutletSlicer()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-left flex items-center justify-between hover:border-rose-400 focus:outline-none">
+                <span id="outTipeDisplay" class="font-semibold text-slate-400 truncate">Pilih Tipe Outlet...</span>
+                <span class="text-slate-400 text-[10px]">▼</span>
+              </button>
             </div>
           </div>
 
@@ -520,7 +516,7 @@ function ensureOutletModalDom() {
 
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="flex items-center justify-between">
-              <label class="font-bold text-slate-700">Foto Outlet * <span id="photoCounterBadge" class="text-rose-600">(0/10)</span></label>
+              <label class="font-bold text-slate-700">Foto Outlet * </label>
             </div>
             <label class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-center cursor-pointer flex items-center justify-center gap-2 shadow-xs">
               <span>📷 Ambil Foto</span>
@@ -541,10 +537,43 @@ function ensureOutletModalDom() {
   return modal;
 }
 
+function openTipeOutletSlicer() {
+  const defaultTipes = [
+    { value: 'GT - GROSIR', label: 'GT - GROSIR', sub: 'General Trade • Skala Grosir' },
+    { value: 'GT - SEMI GROSIR', label: 'GT - SEMI GROSIR', sub: 'General Trade • Semi Grosir' },
+    { value: 'GT - RETAIL / WARUNG', label: 'GT - RETAIL / WARUNG', sub: 'General Trade • Retail / Warung' },
+    { value: 'MTI - MINIMARKET LOKAL', label: 'MTI - MINIMARKET LOKAL', sub: 'Modern Trade Independent' },
+    { value: 'KANTIN / HOREKA', label: 'KANTIN / HOREKA', sub: 'Hotel, Restoran, Kafe & Kantin' },
+    { value: 'LAINNYA', label: 'LAINNYA', sub: 'Kategori Outlet Lainnya' }
+  ];
+  const catTipes = extractCatalogList(['tipeOutlet', 'outletTypes', 'tipe_outlet']);
+  const items = catTipes.length ? catTipes : defaultTipes;
+
+  openModernSlicerPicker({
+    title: 'Pilih Tipe Outlet',
+    subtitle: 'Klasifikasi saluran distribusi outlet',
+    items: items,
+    selectedValue: document.getElementById('outTipe')?.value || '',
+    onSelect: (item) => {
+      const inp = document.getElementById('outTipe');
+      const disp = document.getElementById('outTipeDisplay');
+      if (inp) inp.value = item.value;
+      if (disp) {
+        disp.textContent = item.label;
+        disp.className = 'font-bold text-slate-800 truncate';
+      }
+    }
+  });
+}
+
 function openNewOutletModal() {
   if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Anda tidak memiliki izin mendaftarkan outlet baru.');
   if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Anda tidak memiliki izin mendaftarkan outlet baru.');
   const modal = ensureOutletModalDom();
+  const tInp = document.getElementById('outTipe');
+  const tDisp = document.getElementById('outTipeDisplay');
+  if (tInp) tInp.value = '';
+  if (tDisp) { tDisp.textContent = 'Pilih Tipe Outlet...'; tDisp.className = 'font-semibold text-slate-400 truncate'; }
   modal.classList.remove('hidden');
   modal.style.display = 'flex';
   renderOutletPhotoPreviews();
@@ -708,8 +737,7 @@ async function handleAddOutletPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
   if (!files.length) return;
-  const remaining = 10 - selectedOutletPhotos.length;
-  if (remaining <= 0) return alert('Maksimal 10 foto.');
+  const remaining = 20;
 
   const validFiles = files.slice(0, remaining).filter(validateRealTimeCameraFile);
   for (const f of validFiles) {
@@ -727,7 +755,7 @@ function removeOutletPhoto(idx) {
 function renderOutletPhotoPreviews() {
   const listEl = document.getElementById('outletPhotoPreviewList');
   const badgeEl = document.getElementById('photoCounterBadge');
-  if (badgeEl) badgeEl.textContent = `(${selectedOutletPhotos.length}/10)`;
+  if (badgeEl) badgeEl.textContent = ``;
   if (!listEl) return;
 
   listEl.innerHTML = selectedOutletPhotos.map((p, idx) => `
@@ -760,16 +788,36 @@ async function handleCreateOutlet(e) {
   const photoCount = selectedOutletPhotos.length;
   toggleGlobalSaveLock(true, `Menyimpan ${payload.namaOutlet}...`);
 
+  if (!payload.tipeOutlet) return alert('Harap pilih Tipe Outlet terlebih dahulu.');
+
   try {
     const res = await callGasApi('createOutlet', { user: appState.sessionUser, ...payload });
     const newId = res.outletId || res.data?.outletId || 'BARU';
+
+    // Optimistic Real-Time: langsung sisipkan ke state & cache lokal tanpa jeda
+    appState.outletList = appState.outletList || [];
+    appState.outletList.unshift({
+      Outlet_ID: newId,
+      Nama_Outlet: payload.namaOutlet,
+      Tipe_Outlet: payload.tipeOutlet,
+      Provinsi: payload.provinsi,
+      Kab_Kota: payload.kabKota,
+      Kecamatan: payload.kecamatan,
+      Kelurahan: payload.kelurahan,
+      Alamat_Lengkap: payload.alamatLengkap,
+      PIC_Name: payload.picName,
+      Contact_Person: payload.contactPerson,
+      Latitude: payload.latitude,
+      Longitude: payload.longitude
+    });
+    if (typeof updateStats === 'function') updateStats();
+    if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
+    if (typeof renderOutletCards === 'function') renderOutletCards();
+
     e.target.reset();
     selectedOutletPhotos = [];
     renderOutletPhotoPreviews();
     closeOutletModal();
-
-    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
-    else if (typeof loadDashboardData === 'function') await loadDashboardData();
 
     toggleGlobalSaveLock(false);
     showOutletSuccessModal({
@@ -779,6 +827,9 @@ async function handleCreateOutlet(e) {
       kabKota: `${payload.kabKota}, ${payload.provinsi}`,
       photoCount: photoCount
     });
+
+    if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
+    else if (typeof loadDashboardData === 'function') loadDashboardData(true);
   } catch (err) {
     toggleGlobalSaveLock(false);
     alert(err.message || 'Gagal menyimpan data outlet.');
@@ -831,9 +882,14 @@ function openOutletDetailModal(outletId) {
             </div>
             <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
               <span class="text-[10px] text-slate-500 truncate">Vendor: <strong class="text-slate-700">${vendorDisplay}</strong></span>
-              <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">
-                Pilih & Proses
-              </button> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                <button type="button" onclick="printSpsdDocument('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold shrink-0">
+                  🖨️ Cetak SPSD
+                </button>
+                <button type="button" onclick="openActionModal('${docNo}', '${status}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0">
+                  ${isVendor ? 'Eksekusi' : 'Pilih & Proses'}
+                </button>
+              </div> ${isMasterHoUser() ? `<button type="button" onclick="openMasterReviseModal('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold shrink-0">Revisi</button>` : ''} ${isMasterHoUser() && status !== 'CANCELLED' ? `<button type="button" onclick="promptCancelSpsdByMaster('${docNo}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold shrink-0">Cancel SPK</button>` : ''}
             </div>
           </div>`;
       }).join('')
@@ -1145,8 +1201,7 @@ async function handleAddDealingPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
   if (!files.length) return;
-  const remaining = 10 - selectedDealingPhotos.length;
-  if (remaining <= 0) return alert('Maksimal 10 foto.');
+  const remaining = 20;
 
   const validFiles = files.slice(0, remaining).filter(validateRealTimeCameraFile);
   for (const f of validFiles) {
@@ -1164,7 +1219,7 @@ function removeDealingPhoto(idx) {
 function renderDealingPhotoPreviews() {
   const listEl = document.getElementById('dealPhotoPreviewList');
   const badgeEl = document.getElementById('dealPhotoBadge');
-  if (badgeEl) badgeEl.textContent = `(${selectedDealingPhotos.length}/10)`;
+  
   if (!listEl) return;
   listEl.innerHTML = selectedDealingPhotos.map((p, idx) => `
     <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
@@ -1271,11 +1326,32 @@ async function handleSubmitSpsd(e) {
     e.target.reset();
     closeDealingModal();
 
-    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
-    else if (typeof loadDashboardData === 'function') await loadDashboardData();
+    // Optimistic Real-Time: langsung tampilkan SPSD baru di daftar tanpa menunggu polling
+    appState.dashboardCache.transaksi = appState.dashboardCache.transaksi || [];
+    appState.dashboardCache.transaksi.unshift({
+      DOCNO: docNo,
+      Outlet_ID: outletId,
+      Brand: payload.brand,
+      Jenis_Program: payload.jenisProgram,
+      Note_Dealing: payload.noteDealing,
+      Contract_Start: payload.contractStart,
+      Contract_End: payload.contractEnd,
+      Omzet_Target: payload.omzetTarget,
+      Vendor_ID: vendorId,
+      No_Action_Proposal: '',
+      Status_Alur: 'MENUNGGU MAPPING AP',
+      Branding_Type: payload.brandingType,
+      Take_Over: payload.takeOver,
+      Blocking_Type: payload.blockingType,
+      items: cleanItems
+    });
+    if (typeof updateStats === 'function') updateStats();
+    if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
 
     toggleGlobalSaveLock(false);
     openOutletDetailModal(outletId);
+    if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
+    else if (typeof loadDashboardData === 'function') loadDashboardData(true);
     showOutletSuccessModal({
       outletId: docNo,
       namaOutlet: outletNameText,
@@ -1289,16 +1365,162 @@ async function handleSubmitSpsd(e) {
   }
 }
 
+function canManageMappingAp() {
+  return isMasterHoUser() || isRegionalAdminOnly();
+}
+
+function printSpsdDocument(docNo) {
+  const allTrx = appState.dashboardCache?.transaksi || [];
+  const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
+  if (!trx) return alert('Dokumen SPSD tidak ditemukan.');
+
+  const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
+  const outlet = outlets.find(o => String(o.Outlet_ID || '').trim() === String(trx.Outlet_ID || '').trim()) || trx.outletInfo || {};
+  const vendorLabel = resolveVendorDisplayName(trx.Vendor_ID);
+  const items = Array.isArray(trx.items) ? trx.items : [];
+
+  const rowsHtml = items.length
+    ? items.map((it, i) => `
+        <tr>
+          <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${i + 1}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px;">${it.Kategori || it.kategori || '-'}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${it.Nama_Item || it.namaItem || '-'}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${it.Dimensi_L || it.dimensiL || '-'} x ${it.Dimensi_W || it.dimensiW || '-'} x ${it.Dimensi_H || it.dimensiH || '-'}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${it.Qty_Order || it.qty || 1} ${it.Satuan || it.satuan || 'PCS'}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="5" style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#64748b;">Sesuai lampiran item SPSD</td></tr>`;
+
+  const win = window.open('', '_blank', 'width=820,height=900');
+  if (!win) return alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak SPSD.');
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+      <meta charset="UTF-8">
+      <title>SPSD - ${trx.DOCNO}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; font-size: 12px; }
+        .header { border-bottom: 2px solid #b91c1c; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .title { font-size: 18px; font-weight: bold; color: #b91c1c; }
+        .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #f8fafc; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th { background: #1e293b; color: #fff; border: 1px solid #1e293b; padding: 7px; text-align: left; font-size: 11px; }
+        .sign-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; text-align: center; }
+        .sign-box { border-top: 1px solid #475569; padding-top: 6px; margin-top: 56px; font-weight: bold; }
+        @media print { .no-print { display: none; } }
+      </style>
+    </head>
+    <body>
+      <div class="no-print" style="margin-bottom:14px;text-align:right;">
+        <button onclick="window.print()" style="background:#b91c1c;color:#fff;border:none;padding:8px 16px;border-radius:6px;font-weight:bold;cursor:pointer;">🖨️ Cetak / Simpan PDF</button>
+      </div>
+      <div class="header">
+        <div>
+          <div style="font-size:10px;font-weight:bold;color:#64748b;">PT MAYORA INDAH TBK — MPROMO & AGREEMENT EXECUTION</div>
+          <div class="title">SURAT PERINTAH SEWA & DISPLAY (SPSD)</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:bold;font-size:13px;">NO: ${trx.DOCNO}</div>
+          <div style="font-size:11px;color:#475569;">Status: ${trx.Status_Alur || '-'}</div>
+          ${trx.No_Action_Proposal ? `<div style="font-size:11px;font-weight:bold;color:#1d4ed8;">No. AP: ${trx.No_Action_Proposal}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="box">
+        <div style="font-weight:bold;margin-bottom:6px;color:#1e293b;">INFORMASI OUTLET & LOKASI PEMASANGAN</div>
+        <div><strong>Kode / Nama Outlet:</strong> ${trx.Outlet_ID} — ${outlet.Nama_Outlet || '-'}</div>
+        <div><strong>Tipe Outlet:</strong> ${outlet.Tipe_Outlet || '-'}</div>
+        <div><strong>Alamat Lengkap:</strong> ${outlet.Alamat_Lengkap || '-'}, ${outlet.Kecamatan || ''}, ${outlet.Kab_Kota || ''}</div>
+        <div><strong>PIC / Kontak Outlet:</strong> ${outlet.PIC_Name || '-'} (${outlet.Contact_Person || '-'})</div>
+      </div>
+
+      <div class="box">
+        <div style="font-weight:bold;margin-bottom:6px;color:#1e293b;">DETAIL PROGRAM & VENDOR PELAKSANA</div>
+        <div><strong>Brand / Program:</strong> ${trx.Brand || '-'} — ${trx.Jenis_Program || '-'} (${trx.Branding_Type || '-'})</div>
+        <div><strong>Periode Kontrak:</strong> ${trx.Contract_Start || '-'} s/d ${trx.Contract_End || '-'}</div>
+        <div><strong>Vendor Pelaksana:</strong> ${vendorLabel}</div>
+        <div><strong>Catatan Dealing:</strong> ${trx.Note_Dealing || '-'}</div>
+      </div>
+
+      <div style="font-weight:bold;margin-top:10px;">RINCIAN MATERIAL BRANDING / KOMPENSASI</div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center;">No</th>
+            <th>Kategori</th>
+            <th>Nama Item</th>
+            <th style="text-align:center;">Dimensi (P x L x T)</th>
+            <th style="text-align:center;">Qty</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div class="sign-grid">
+        <div><div>Diajukan Oleh (ASPS),</div><div class="sign-box">${trx.ASPS_ID || 'ASPS'}</div></div>
+        <div><div>Pemilik / PIC Outlet,</div><div class="sign-box">${outlet.PIC_Name || 'Pemilik Outlet'}</div></div>
+        <div><div>Diterima Oleh (Vendor),</div><div class="sign-box">${vendorLabel}</div></div>
+      </div>
+    </body>
+    </html>
+  `);
+  win.document.close();
+}
+
 function openActionModal(docNo, status) {
   const allTrx = appState.dashboardCache?.transaksi || [];
   const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
   if (!trx) return alert(`Dokumen ${docNo} tidak ditemukan. Silakan muat ulang.`);
 
   const isVendor = isVendorUser();
-  const canDeal = canCreateOutletOrDealing();
   const st = String(trx.Status_Alur || status || '').toUpperCase();
 
-  if (!isVendor && (st.includes('MAPPING') || st.includes('VERIFIKASI'))) {
+  // 1. ALUR VENDOR -> Buka Form Eksekusi Pemasangan Vendor
+  if (isVendor) {
+    return openVendorExecutionModal(trx);
+  }
+
+  // 2. ALUR INTERNAL KONFIRMASI -> Jika Vendor sudah submit eksekusi
+  if (st.includes('KONFIRMASI')) {
+    return openInternalConfirmModal(trx);
+  }
+
+  // 3. ALUR MAPPING AP -> KHUSUS MASTER_HO & ADMIN (ASPS Read-Only + Cetak SPSD)
+  if (st.includes('MAPPING') || st.includes('VERIFIKASI')) {
+    if (!canManageMappingAp()) {
+      let roModal = document.getElementById('modalReadOnlySpsd');
+      if (!roModal) {
+        roModal = document.createElement('div');
+        roModal.id = 'modalReadOnlySpsd';
+        document.body.appendChild(roModal);
+      }
+      roModal.className = 'fixed inset-0 z-[65] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+      roModal.innerHTML = `
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 text-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Status Dokumen SPSD (Read-Only)</span>
+              <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
+            </div>
+            <button type="button" onclick="document.getElementById('modalReadOnlySpsd').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div><strong>Brand & Program:</strong> ${trx.Brand} — ${trx.Jenis_Program}</div>
+            <div><strong>Periode:</strong> ${trx.Contract_Start || '-'} s/d ${trx.Contract_End || '-'}</div>
+            <div><strong>Vendor Pelaksana:</strong> ${resolveVendorDisplayName(trx.Vendor_ID)}</div>
+            <div><strong>Status Saat Ini:</strong> <span class="font-bold text-amber-700">${st}</span></div>
+            <p class="text-[11px] text-slate-500 pt-1">Mapping Nomor AP dilakukan oleh Admin / MASTER_HO. Anda dapat mencetak dokumen SPSD ini untuk diserahkan ke Vendor.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="document.getElementById('modalReadOnlySpsd').style.display='none'" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Tutup</button>
+            <button type="button" onclick="printSpsdDocument('${trx.DOCNO}')" class="w-2/3 py-3 rounded-xl bg-red-700 text-white font-bold shadow-md">🖨️ Cetak Dokumen SPSD</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     let modal = document.getElementById('modalMappingAp');
     if (!modal) {
       modal = document.createElement('div');
@@ -1312,7 +1534,7 @@ function openActionModal(docNo, status) {
       <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Admin Area — Lock Budget SAP</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Admin / HO Area — Lock Budget SAP</span>
             <h3 class="text-base font-extrabold text-slate-900">Mapping SPSD ke Nomor AP</h3>
           </div>
           <button type="button" onclick="document.getElementById('modalMappingAp').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
@@ -1363,11 +1585,289 @@ function openActionModal(docNo, status) {
     return;
   }
 
-  alert(`Dokumen ${docNo} (Status: ${st})\nVendor: ${resolveVendorDisplayName(trx.Vendor_ID)}\nNo. AP: ${trx.No_Action_Proposal || 'Belum Mapping'}`);
+  // Fallback detail ringkas + tombol Cetak SPSD
+  printSpsdDocument(trx.DOCNO);
+}
+
+let selectedVendorExecPhotos = [];
+
+function openVendorExecutionModal(trx) {
+  selectedVendorExecPhotos = [];
+  const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
+  const outlet = outlets.find(o => String(o.Outlet_ID || '').trim() === String(trx.Outlet_ID || '').trim()) || trx.outletInfo || {};
+  const st = String(trx.Status_Alur || '').toUpperCase();
+  const isReady = st.includes('READY') || st.includes('PARTIAL') || st.includes('EXECUTION');
+
+  let modal = document.getElementById('modalVendorExec');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalVendorExec';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+
+  const items = Array.isArray(trx.items) ? trx.items : [];
+  const itemsHtml = items.length
+    ? items.map((it, idx) => {
+        const lineId = it.Line_ID || `${trx.DOCNO}-L${idx + 1}`;
+        const nama = it.Nama_Item || it.namaItem || 'Item Branding';
+        const sisa = Number(it.Qty_Sisa ?? it.Qty_Order ?? it.qty ?? 1);
+        return `
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-800">${nama}</div>
+              <div class="text-[10px] text-slate-500">Order/Sisa: ${sisa} ${it.Satuan || it.satuan || 'PCS'}</div>
+            </div>
+            <input type="number" min="0" max="${sisa}" value="${sisa}" data-line-id="${lineId}" data-nama="${nama}" class="vendor-qty-inp w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-bold">
+          </div>`;
+      }).join('')
+    : `<div class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-500">Sesuai daftar material SPSD (${trx.Brand} - ${trx.Jenis_Program})</div>`;
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100 sticky top-0 bg-white z-10">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700">03. Eksekusi Lapangan Vendor</span>
+          <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
+        </div>
+        <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-slate-900 text-sm">${outlet.Nama_Outlet || trx.Outlet_ID}</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">${outlet.Tipe_Outlet || '-'}</span>
+        </div>
+        <div class="text-slate-600">${outlet.Alamat_Lengkap || '-'}</div>
+        <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/70">
+          <div><span class="text-slate-400 block">PIC Toko</span><strong class="text-slate-800">${outlet.PIC_Name || '-'}</strong></div>
+          <div><span class="text-slate-400 block">Kontak / HP</span><strong class="text-slate-800">${outlet.Contact_Person || '-'}</strong></div>
+        </div>
+        <div class="pt-1 text-[11px] text-slate-600">
+          Program: <strong>${trx.Brand} — ${trx.Jenis_Program}</strong> • No. AP: <strong class="font-mono text-indigo-700">${trx.No_Action_Proposal || 'Menunggu AP'}</strong>
+        </div>
+      </div>
+
+      ${!isReady ? `
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
+          Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mencetak SPSD atau menunggu status siap eksekusi.
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-1/2 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Tutup</button>
+          <button type="button" onclick="printSpsdDocument('${trx.DOCNO}')" class="w-1/2 py-3 rounded-xl bg-slate-900 text-white font-bold">🖨️ Cetak SPSD</button>
+        </div>
+      ` : `
+        <form onsubmit="handleSubmitVendorExec(event, '${trx.DOCNO}')" class="space-y-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1.5">Realisasi Pemasangan Item</label>
+            <div class="space-y-2">${itemsHtml}</div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="block font-bold text-slate-700">Foto Bukti Pemasangan *</label>
+            <label class="w-full py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-center cursor-pointer flex items-center justify-center gap-2">
+              <span>📷 Ambil Foto Hasil Pasang</span>
+              <input type="file" accept="image/*" capture="environment" onchange="handleAddVendorExecPhotos(this)" class="hidden">
+            </label>
+            <div id="vendorExecPhotoList" class="grid grid-cols-4 gap-2 pt-1"></div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Catatan Pemasangan Vendor</label>
+            <textarea id="vendorExecNote" rows="2" placeholder="Keterangan hasil pemasangan di lokasi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-purple-600"></textarea>
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'" class="w-1/3 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+            <button type="submit" class="w-2/3 py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-lg">Kirim Laporan Eksekusi</button>
+          </div>
+        </form>
+      `}
+    </div>
+  `;
+}
+
+async function handleAddVendorExecPhotos(inputEl) {
+  const files = Array.from(inputEl.files || []);
+  inputEl.value = '';
+  for (const f of files) {
+    if (!validateRealTimeCameraFile(f)) continue;
+    const comp = await compressImageUnder100KB(f, 100 * 1024);
+    selectedVendorExecPhotos.push(comp);
+  }
+  const listEl = document.getElementById('vendorExecPhotoList');
+  if (listEl) {
+    listEl.innerHTML = selectedVendorExecPhotos.map((p, idx) => `
+      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+        <img src="${p.dataUrl}" class="w-full h-full object-cover">
+        <button type="button" onclick="selectedVendorExecPhotos.splice(${idx},1);this.parentElement.remove();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold">✕</button>
+      </div>
+    `).join('');
+  }
+}
+
+async function handleSubmitVendorExec(e, docNo) {
+  e.preventDefault();
+  if (!selectedVendorExecPhotos.length) return alert('Harap ambil minimal 1 foto bukti pemasangan.');
+
+  const realisasiItems = Array.from(document.querySelectorAll('.vendor-qty-inp')).map(inp => ({
+    lineId: inp.dataset.lineId,
+    namaItem: inp.dataset.nama,
+    qtyPasang: Number(inp.value) || 0
+  }));
+
+  toggleGlobalSaveLock(true, 'Mengunci GPS & mengirim bukti pemasangan...');
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      try {
+        await callGasApi('submitVendorExecution', {
+          user: appState.sessionUser,
+          docNo,
+          realisasiItems,
+          photos: selectedVendorExecPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl })),
+          catatanVendor: document.getElementById('vendorExecNote')?.value.trim() || '',
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude
+        });
+
+        // Optimistic Real-Time update
+        const trx = (appState.dashboardCache.transaksi || []).find(t => String(t.DOCNO || '').trim() === String(docNo).trim());
+        if (trx) trx.Status_Alur = 'MENUNGGU KONFIRMASI';
+        if (typeof updateStats === 'function') updateStats();
+        if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
+
+        document.getElementById('modalVendorExec').style.display = 'none';
+        toggleGlobalSaveLock(false);
+        showOutletSuccessModal({
+          outletId: docNo,
+          namaOutlet: 'Laporan Eksekusi Terkirim',
+          tipeOutlet: 'Menunggu Konfirmasi Tim Lapangan',
+          kabKota: 'GPS Terverifikasi',
+          photoCount: selectedVendorExecPhotos.length
+        });
+        if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
+      } catch (err) {
+        toggleGlobalSaveLock(false);
+        alert(err.message || 'Gagal mengirim laporan eksekusi.');
+      }
+    },
+    (err) => {
+      toggleGlobalSaveLock(false);
+      alert('Aktifkan izin lokasi GPS pada perangkat Anda: ' + err.message);
+    },
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+}
+
+let selectedConfPhotos = [];
+
+function openInternalConfirmModal(trx) {
+  selectedConfPhotos = [];
+  let modal = document.getElementById('modalInternalConf');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modalInternalConf';
+    document.body.appendChild(modal);
+  }
+  modal.className = 'fixed inset-0 z-[70] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
+
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-xs">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">04. Konfirmasi Akhir Pemasangan</span>
+          <h3 class="text-base font-extrabold text-slate-900">${trx.DOCNO}</h3>
+        </div>
+        <button type="button" onclick="document.getElementById('modalInternalConf').style.display='none'" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+        <div class="font-extrabold text-slate-800">${trx.outletInfo?.Nama_Outlet || trx.Outlet_ID}</div>
+        <div>${trx.Brand} — ${trx.Jenis_Program}</div>
+        <div>Vendor: <strong>${resolveVendorDisplayName(trx.Vendor_ID)}</strong></div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <label class="block font-bold text-slate-700">Foto Pengecekan Lapangan *</label>
+        <label class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-bold text-center cursor-pointer flex items-center justify-center gap-2">
+          <span>📷 Ambil Foto Cek Lapangan</span>
+          <input type="file" accept="image/*" capture="environment" onchange="handleAddConfPhotos(this)" class="hidden">
+        </label>
+        <div id="confPhotoList" class="grid grid-cols-4 gap-2 pt-1"></div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">Catatan Konfirmasi</label>
+        <textarea id="internalConfNote" rows="2" placeholder="Catatan hasil pengecekan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200"></textarea>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="handleSubmitInternalConf('${trx.DOCNO}', false)" class="w-1/3 py-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Minta Revisi</button>
+        <button type="button" onclick="handleSubmitInternalConf('${trx.DOCNO}', true)" class="w-2/3 py-3 rounded-xl bg-emerald-600 text-white font-bold shadow-md">Konfirmasi Sah</button>
+      </div>
+    </div>
+  `;
+}
+
+async function handleAddConfPhotos(inputEl) {
+  const files = Array.from(inputEl.files || []);
+  inputEl.value = '';
+  for (const f of files) {
+    if (!validateRealTimeCameraFile(f)) continue;
+    const comp = await compressImageUnder100KB(f, 100 * 1024);
+    selectedConfPhotos.push(comp);
+  }
+  const listEl = document.getElementById('confPhotoList');
+  if (listEl) {
+    listEl.innerHTML = selectedConfPhotos.map((p, idx) => `
+      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+        <img src="${p.dataUrl}" class="w-full h-full object-cover">
+        <button type="button" onclick="selectedConfPhotos.splice(${idx},1);this.parentElement.remove();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold">✕</button>
+      </div>
+    `).join('');
+  }
+}
+
+async function handleSubmitInternalConf(docNo, approved) {
+  if (approved && !selectedConfPhotos.length) return alert('Harap ambil minimal 1 foto pengecekan lapangan.');
+  toggleGlobalSaveLock(true, 'Menyimpan konfirmasi akhir...');
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      try {
+        await callGasApi('confirmExecutionInternal', {
+          user: appState.sessionUser,
+          docNo,
+          approved,
+          photos: selectedConfPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl })),
+          catatanInternal: document.getElementById('internalConfNote')?.value.trim() || '',
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude
+        });
+        const trx = (appState.dashboardCache.transaksi || []).find(t => String(t.DOCNO || '').trim() === String(docNo).trim());
+        if (trx) trx.Status_Alur = approved ? 'COMPLETED' : 'READY EXECUTION';
+        if (typeof updateStats === 'function') updateStats();
+        if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
+        document.getElementById('modalInternalConf').style.display = 'none';
+        toggleGlobalSaveLock(false);
+        alert(approved ? 'Dokumen berhasil dikonfirmasi SAH (COMPLETED).' : 'Dikembalikan ke Vendor untuk revisi.');
+        if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
+      } catch (err) {
+        toggleGlobalSaveLock(false);
+        alert(err.message || 'Gagal menyimpan konfirmasi.');
+      }
+    },
+    (err) => {
+      toggleGlobalSaveLock(false);
+      alert('Aktifkan izin lokasi GPS: ' + err.message);
+    },
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
 }
 
 async function handleSaveMappingAp(e, docNo, existingVendorId) {
   e.preventDefault();
+  if (!canManageMappingAp()) return alert('Akses ditolak: Hanya MASTER_HO dan Admin yang dapat melakukan Mapping AP.');
+
   const payload = {
     docNo: docNo,
     noActionProposal: document.getElementById('mapApNumber').value.trim().toUpperCase(),
@@ -1383,8 +1883,16 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
   try {
     await callGasApi('verifySPSDByAdmin', { user: appState.sessionUser, ...payload });
     document.getElementById('modalMappingAp').style.display = 'none';
-    if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
-    else if (typeof loadDashboardData === 'function') await loadDashboardData();
+
+    // Optimistic Real-Time update
+    const trx = (appState.dashboardCache.transaksi || []).find(t => String(t.DOCNO || '').trim() === String(docNo).trim());
+    if (trx) {
+      trx.No_Action_Proposal = payload.noActionProposal;
+      trx.Status_Alur = 'READY EXECUTION';
+    }
+    if (typeof updateStats === 'function') updateStats();
+    if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
+
     toggleGlobalSaveLock(false);
     showOutletSuccessModal({
       outletId: `${docNo} ↔ ${payload.noActionProposal}`,
@@ -1393,10 +1901,9 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
       kabKota: 'Status: READY EXECUTION',
       photoCount: 0
     });
+    if (window.triggerRealtimeSync) window.triggerRealtimeSync(true);
   } catch (err) {
     toggleGlobalSaveLock(false);
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
-
-

@@ -139,7 +139,7 @@ function verifySPSDByAdmin(user, data) {
   if (!docNo) throw new Error('DOCNO tidak ditemukan.');
   if (!noAp) throw new Error('Nomor Action Proposal (AP Number) wajib diisi.');
 
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const sh = ss.getSheetByName('Transaksi_SPSD');
   if (!sh) throw new Error('Sheet Transaksi_SPSD tidak ditemukan.');
 
@@ -176,7 +176,7 @@ function cancelSPSD(user, data) {
   if (!isMasterHoRole_(user)) throw new Error('Akses ditolak: Hanya MASTER_HO yang dapat membatalkan SPK/SPSD.');
   const docNo = String(data.docNo || '').trim();
   const alasan = String(data.alasan || 'Dibatalkan oleh MASTER_HO').trim();
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const sh = ss.getSheetByName('Transaksi_SPSD');
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(h => String(h).trim());
@@ -202,7 +202,7 @@ function cancelOutlet(user, data) {
   if (!isMasterHoRole_(user)) throw new Error('Akses ditolak: Hanya MASTER_HO yang dapat membatalkan Outlet.');
   const outletId = String(data.outletId || '').trim();
   const alasan = String(data.alasan || 'Dinonaktifkan oleh MASTER_HO').trim();
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const sh = ss.getSheetByName('Master_Outlet');
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(h => String(h).trim());
@@ -221,7 +221,7 @@ function cancelOutlet(user, data) {
 function reviseSPSDByMaster(user, data) {
   if (!isMasterHoRole_(user)) throw new Error('Akses ditolak: Hanya MASTER_HO yang dapat merevisi SPSD.');
   const docNo = String(data.docNo || '').trim();
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const sh = ss.getSheetByName('Transaksi_SPSD');
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(h => String(h).trim());
@@ -239,4 +239,309 @@ function reviseSPSDByMaster(user, data) {
     }
   });
   return { success: true, docNo: docNo };
+}
+
+function migrateDatabaseV2(user, data) {
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
+  const log = [];
+
+  // A. Master_User_Internal: Ubah HO -> MASTER_HO
+  const shUser = ss.getSheetByName('Master_User_Internal');
+  if (shUser && shUser.getLastRow() > 1) {
+    const uVals = shUser.getDataRange().getValues();
+    const uHeaders = uVals[0].map(h => String(h).trim());
+    const colRole = uHeaders.indexOf('Role_Internal');
+    let updatedUsers = 0;
+    if (colRole !== -1) {
+      for (let r = 1; r < uVals.length; r++) {
+        const curRole = String(uVals[r][colRole] || '').trim().toUpperCase();
+        if (curRole === 'HO' || curRole === 'ADMIN_HO' || curRole === 'SUPER_ADMIN') {
+          shUser.getRange(r + 1, colRole + 1).setValue('MASTER_HO');
+          updatedUsers++;
+        }
+      }
+    }
+    log.push('Master_User_Internal: ' + updatedUsers + ' akun diubah menjadi MASTER_HO');
+  }
+
+  // B. Master_Outlet: Tambah Status_Outlet, perbaiki koordinat GPS, pecah Foto_1..10, hapus baris kosong
+  const shOut = ss.getSheetByName('Master_Outlet');
+  if (shOut && shOut.getLastRow() > 1) {
+    const raw = shOut.getDataRange().getValues();
+    const oldH = raw[0].map(h => String(h).trim());
+    const idxMap = {};
+    oldH.forEach((h, i) => { if (h) idxMap[h] = i; });
+
+    const photoCols = Array.from({ length: 10 }, (_, i) => 'Foto_' + (i + 1));
+    const newHeaders = [
+      'Outlet_ID', 'Nama_Outlet', 'Tipe_Outlet', 'Provinsi', 'Kab_Kota',
+      'Kecamatan', 'Kelurahan', 'Alamat_Lengkap', 'PIC_Name', 'Contact_Person',
+      'Latitude', 'Longitude', 'Status_Outlet', 'NFPM_ID', 'GRFPM_ID',
+      'RFPM_ID', 'ASPS_ID', 'Created_At', 'Foto_Outlet_URL'
+    ].concat(photoCols);
+
+    const fixCoord = (val, maxAbs) => {
+      if (val === '' || val === null || val === undefined) return '';
+      let num = Number(val);
+      if (isNaN(num)) return val;
+      while (Math.abs(num) > maxAbs) num /= 10;
+      return Number(num.toFixed(6));
+    };
+
+    const newRows = [newHeaders];
+    for (let r = 1; r < raw.length; r++) {
+      const oid = String(raw[r][idxMap['Outlet_ID']] || '').trim();
+      if (!oid) continue;
+      const getV = (k) => (idxMap[k] !== undefined ? raw[r][idxMap[k]] : '');
+      const rawUrl = String(getV('Foto_Outlet_URL') || '').trim();
+      const urls = rawUrl ? rawUrl.split('|').map(u => u.trim()).filter(Boolean) : [];
+      const fotos = Array.from({ length: 10 }, (_, i) => String(getV('Foto_' + (i + 1)) || urls[i] || '').trim());
+
+      newRows.push([
+        oid,
+        String(getV('Nama_Outlet') || '').trim().toUpperCase(),
+        String(getV('Tipe_Outlet') || '').trim().toUpperCase(),
+        String(getV('Provinsi') || '').trim().toUpperCase(),
+        String(getV('Kab_Kota') || '').trim().toUpperCase(),
+        String(getV('Kecamatan') || '').trim().toUpperCase(),
+        String(getV('Kelurahan') || '').trim().toUpperCase(),
+        String(getV('Alamat_Lengkap') || '').trim(),
+        String(getV('PIC_Name') || '').trim(),
+        String(getV('Contact_Person') || '').trim(),
+        fixCoord(getV('Latitude'), 90),
+        fixCoord(getV('Longitude'), 180),
+        String(getV('Status_Outlet') || 'ACTIVE').trim().toUpperCase(),
+        String(getV('NFPM_ID') || '').trim(),
+        String(getV('GRFPM_ID') || '').trim(),
+        String(getV('RFPM_ID') || '').trim(),
+        String(getV('ASPS_ID') || '').trim(),
+        getV('Created_At') || '',
+        rawUrl
+      ].concat(fotos));
+    }
+    shOut.clearContents();
+    shOut.getRange(1, 1, newRows.length, newHeaders.length).setValues(newRows);
+    log.push('Master_Outlet: ' + (newRows.length - 1) + ' outlet dirapikan & 10 kolom foto aktif');
+  }
+
+  // C. Transaksi_SPSD: Seragamkan Status_Alur & migrasi Foto_1..10
+  const shTrx = ss.getSheetByName('Transaksi_SPSD');
+  if (shTrx && shTrx.getLastRow() > 1) {
+    const raw = shTrx.getDataRange().getValues();
+    const oldH = raw[0].map(h => String(h).trim());
+    const idxMap = {};
+    oldH.forEach((h, i) => { if (h) idxMap[h] = i; });
+
+    const photoCols = Array.from({ length: 10 }, (_, i) => 'Foto_' + (i + 1));
+    const newHeaders = [
+      'DOCNO', 'Outlet_ID', 'Brand', 'Jenis_Program', 'Branding_Type',
+      'Take_Over', 'Blocking_Type', 'Contract_Start', 'Contract_End', 'Omzet_Target',
+      'Status_Dealing', 'Alasan_Non_Dealing', 'Vendor_ID', 'No_Action_Proposal', 'AP_Start',
+      'AP_Finish', 'Value_AP', 'Status_Alur', 'Catatan_Admin', 'Note_Dealing',
+      'NFPM_ID', 'GRFPM_ID', 'RFPM_ID', 'ASPS_ID', 'Verified_By',
+      'Verified_At', 'Created_At'
+    ].concat(photoCols);
+
+    const newRows = [newHeaders];
+    for (let r = 1; r < raw.length; r++) {
+      const getV = (k) => (idxMap[k] !== undefined ? raw[r][idxMap[k]] : '');
+      const docno = String(getV('DOCNO') || '').trim();
+      if (!docno) continue;
+
+      let stAlur = String(getV('Status_Alur') || 'MENUNGGU MAPPING AP').trim().toUpperCase();
+      if (stAlur === 'MENUNGGU VERIFIKASI') stAlur = 'MENUNGGU MAPPING AP';
+
+      let fotos = [];
+      for (let i = 1; i <= 10; i++) {
+        const fv = String(getV('Foto_' + i) || '').trim();
+        if (fv) fotos.push(fv);
+      }
+      if (fotos.length === 0) {
+        const fallback = String(getV('Foto_Dealing_URL') || getV('Foto_Awal_Dealing_URL') || '').trim();
+        if (fallback) fotos = fallback.split('|').map(u => u.trim()).filter(Boolean);
+      }
+      const paddedFotos = Array.from({ length: 10 }, (_, i) => fotos[i] || '');
+
+      newRows.push([
+        docno,
+        String(getV('Outlet_ID') || '').trim(),
+        String(getV('Brand') || '').trim().toUpperCase(),
+        String(getV('Jenis_Program') || '').trim().toUpperCase(),
+        String(getV('Branding_Type') || 'NEW BRANDING').trim().toUpperCase(),
+        String(getV('Take_Over') || 'TIDAK').trim().toUpperCase(),
+        String(getV('Blocking_Type') || 'BLOCKING').trim().toUpperCase(),
+        getV('Contract_Start') || '',
+        getV('Contract_End') || '',
+        Number(getV('Omzet_Target')) || 0,
+        String(getV('Status_Dealing') || 'DEALING').trim().toUpperCase(),
+        String(getV('Alasan_Non_Dealing') || '').trim(),
+        String(getV('Vendor_ID') || '').trim(),
+        String(getV('No_Action_Proposal') || '').trim().toUpperCase(),
+        getV('AP_Start') || '',
+        getV('AP_Finish') || '',
+        Number(getV('Value_AP')) || 0,
+        stAlur,
+        String(getV('Catatan_Admin') || getV('Catatan_Admin_RFPM') || '').trim(),
+        String(getV('Note_Dealing') || '').trim(),
+        String(getV('NFPM_ID') || '').trim(),
+        String(getV('GRFPM_ID') || '').trim(),
+        String(getV('RFPM_ID') || '').trim(),
+        String(getV('ASPS_ID') || '').trim(),
+        String(getV('Verified_By') || '').trim(),
+        getV('Verified_At') || '',
+        getV('Created_At') || ''
+      ].concat(paddedFotos));
+    }
+    shTrx.clearContents();
+    shTrx.getRange(1, 1, newRows.length, newHeaders.length).setValues(newRows);
+    log.push('Transaksi_SPSD: ' + (newRows.length - 1) + ' dokumen dimigrasi ke struktur V2');
+  }
+
+  // D. Log_Execution_Confirm: Perluas 10 kolom foto Exec & 10 kolom foto Confirm
+  const shLog = ss.getSheetByName('Log_Execution_Confirm');
+  if (shLog) {
+    const execCols = Array.from({ length: 10 }, (_, i) => 'Foto_Exec_' + (i + 1));
+    const confCols = Array.from({ length: 10 }, (_, i) => 'Foto_Confirm_' + (i + 1));
+    const logHeaders = [
+      'Log_ID', 'DOCNO', 'Kunjungan_Ke', 'Vendor_ID', 'Waktu_CheckIn',
+      'Jarak_GPS_Exec_Meter', 'Status_Lokasi_Exec', 'Metode_GPS', 'Ringkasan_Item',
+      'Catatan_Vendor', 'Waktu_Submit_Vendor', 'Status_Confirm',
+      'Jarak_GPS_Confirm_Meter', 'Status_Lokasi_Confirm', 'Catatan_Internal',
+      'Confirmed_By', 'Waktu_Confirmation'
+    ].concat(execCols).concat(confCols);
+    if (shLog.getLastRow() <= 1) {
+      shLog.clearContents();
+      shLog.getRange(1, 1, 1, logHeaders.length).setValues([logHeaders]);
+      log.push('Log_Execution_Confirm: Header diperbarui dengan 20 slot foto terpisah');
+    }
+  }
+
+  return { success: true, summary: log };
+}
+
+
+
+
+
+
+function getDashboardData(user) {
+  const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
+  const shTrx = ss.getSheetByName('Transaksi_SPSD');
+  if (!shTrx || shTrx.getLastRow() <= 1) return { success: true, transaksi: [] };
+
+  // Peta data Master_Outlet untuk melengkapi nama/alamat/koordinat outlet di kartu transaksi
+  const outletMap = {};
+  const shOut = ss.getSheetByName('Master_Outlet');
+  if (shOut && shOut.getLastRow() > 1) {
+    const oVals = shOut.getDataRange().getValues();
+    const oHeaders = oVals[0].map(h => String(h).trim());
+    for (let r = 1; r < oVals.length; r++) {
+      const oid = String(oVals[r][0] || '').trim();
+      if (!oid) continue;
+      const oObj = {};
+      oHeaders.forEach((h, idx) => { if (h) oObj[h] = oVals[r][idx]; });
+      outletMap[oid] = oObj;
+    }
+  }
+
+  const u = user || {};
+  const role = String(u.role || u.Role_Internal || '').trim().toUpperCase();
+  const uid = String(u.userId || u.id || u.User_ID || u.Vendor_ID || '').trim();
+
+  const vals = shTrx.getDataRange().getValues();
+  const headers = vals[0].map(h => String(h).trim());
+  const list = [];
+
+  for (let r = 1; r < vals.length; r++) {
+    const row = {};
+    headers.forEach((h, idx) => {
+      if (!h) return;
+      const v = vals[r][idx];
+      row[h] = (v instanceof Date) ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : v;
+    });
+
+    const docno = String(row.DOCNO || '').trim();
+    if (!docno) continue;
+
+    // Filter visibilitas sesuai scope jabatan
+    if (role === 'ASPS' && uid && String(row.ASPS_ID || '').trim() !== uid) continue;
+    if (role === 'RFPM' && uid && String(row.RFPM_ID || '').trim() !== uid) continue;
+    if (role === 'GRFPM' && uid && String(row.GRFPM_ID || '').trim() !== uid) continue;
+    if (role === 'VENDOR' && uid && String(row.Vendor_ID || '').trim() !== uid) continue;
+
+    // Gabungkan info outlet & array foto V2 (Foto_1..Foto_10)
+    const out = outletMap[String(row.Outlet_ID || '').trim()] || {};
+    row.Nama_Outlet = row.Nama_Outlet || out.Nama_Outlet || '';
+    row.Tipe_Outlet = row.Tipe_Outlet || out.Tipe_Outlet || '';
+    row.Provinsi = row.Provinsi || out.Provinsi || '';
+    row.Kab_Kota = row.Kab_Kota || out.Kab_Kota || '';
+    row.Kecamatan = row.Kecamatan || out.Kecamatan || '';
+    row.Kelurahan = row.Kelurahan || out.Kelurahan || '';
+    row.Alamat_Lengkap = row.Alamat_Lengkap || out.Alamat_Lengkap || '';
+    row.Latitude = row.Latitude || out.Latitude || '';
+    row.Longitude = row.Longitude || out.Longitude || '';
+
+    const fotos = [];
+    for (let i = 1; i <= 10; i++) {
+      const fUrl = String(row['Foto_' + i] || '').trim();
+      if (fUrl) fotos.push(fUrl);
+    }
+    row.fotos = fotos;
+    if (!row.Foto_Dealing_URL && fotos.length > 0) {
+      row.Foto_Dealing_URL = fotos.join(' | ');
+    }
+
+    list.push(row);
+  }
+
+  return { success: true, transaksi: list };
+}
+
+function submitVendorExecution(sessionUser, payload) {
+  const docNo = String(payload.docNo || '').trim();
+  if (!docNo) throw new Error('Nomor dokumen SPSD tidak valid.');
+  const trxSheet = getSheet_(SHEETS.TRANSAKSI);
+  const data = trxSheet.getDataRange().getValues();
+  const headers = data[0];
+  const docIdx = headers.indexOf('DOCNO');
+  const stIdx = headers.indexOf('Status_Alur');
+
+  let rowFound = -1;
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][docIdx]).trim() === docNo) {
+      rowFound = i + 1;
+      break;
+    }
+  }
+  if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
+
+  const photoUrls = saveActivityPhotos_('EXECUTION', sessionUser.userId, payload.photos || []);
+  trxSheet.getRange(rowFound, stIdx + 1).setValue('MENUNGGU KONFIRMASI');
+  return { success: true, docNo: docNo, status: 'MENUNGGU KONFIRMASI', photos: photoUrls };
+}
+
+function confirmExecutionInternal(sessionUser, payload) {
+  const docNo = String(payload.docNo || '').trim();
+  if (!docNo) throw new Error('Nomor dokumen SPSD tidak valid.');
+  const trxSheet = getSheet_(SHEETS.TRANSAKSI);
+  const data = trxSheet.getDataRange().getValues();
+  const headers = data[0];
+  const docIdx = headers.indexOf('DOCNO');
+  const stIdx = headers.indexOf('Status_Alur');
+
+  let rowFound = -1;
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][docIdx]).trim() === docNo) {
+      rowFound = i + 1;
+      break;
+    }
+  }
+  if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
+
+  const nextStatus = payload.approved ? 'COMPLETED' : 'READY EXECUTION';
+  if (payload.photos && payload.photos.length) {
+    saveActivityPhotos_('CONFIRMATION', sessionUser.userId, payload.photos);
+  }
+  trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
+  return { success: true, docNo: docNo, status: nextStatus };
 }
