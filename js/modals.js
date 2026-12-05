@@ -382,10 +382,7 @@ async function handleCreateOutlet(e) {
       }))
     };
 
-    const res = await callGasApi('createNewOutlet', {
-      sessionUser: appState.sessionUser,
-      payload: payload
-    });
+    const res = await callGasApi('createOutlet', { user: appState.sessionUser, ...payload });
 
     const newId = res.outletId || res.data?.outletId || 'BARU';
     e.target.reset();
@@ -408,3 +405,4 @@ async function handleCreateOutlet(e) {
 function openActionModal(trxId, status) {
   alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
+
