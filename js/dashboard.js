@@ -155,8 +155,41 @@ function updateStats() {
   const trxList = Array.isArray(appState.dashboardCache?.transaksi) ? appState.dashboardCache.transaksi : [];
   const outletList = Array.isArray(appState.outletList) ? appState.outletList : [];
 
-  const activeTrx = trxList.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() !== 'CANCELLED');
-  const totalOutlets = outletList.length;
+  const roleStr = String(
+    appState.currentUser?.role ||
+    appState.userRole ||
+    appState.role ||
+    appState.loginRole ||
+    appState.session?.role ||
+    ''
+  ).toUpperCase();
+  const isVendorMode = roleStr.includes('VENDOR') || Boolean(document.getElementById('viewVendor'));
+
+  const vendorId = String(
+    appState.currentUser?.vendorId ||
+    appState.currentUser?.idVendor ||
+    appState.currentUser?.id ||
+    appState.vendorId ||
+    ''
+  ).trim().toLowerCase();
+
+  const scopedTrx = isVendorMode && vendorId
+    ? trxList.filter(t => {
+        const owner = String(
+          t.ID_Vendor || t.Id_Vendor || t.Vendor_ID || t.vendorId || t.idVendor || t.Vendor || ''
+        ).trim().toLowerCase();
+        return !owner || owner === vendorId;
+      })
+    : trxList;
+
+  const activeTrx = scopedTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() !== 'CANCELLED');
+
+  const outletIdsFromTrx = new Set(
+    activeTrx
+      .map(t => String(t.ID_Outlet || t.Id_Outlet || t.Outlet_ID || t.outletId || t.Nama_Outlet || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const totalOutlets = outletList.length > 0 ? outletList.length : outletIdsFromTrx.size;
   const totalDealing = activeTrx.length;
 
   const isMapped = (t) => {
@@ -177,11 +210,12 @@ function updateStats() {
   const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || '').toUpperCase() === 'COMPLETED').length;
   const pendingConfCount = Math.max(0, executedCount - completedCount);
 
-  const quickSec = document.getElementById('quickAccessSection');
-  if (quickSec) quickSec.style.display = 'none';
-
-  const homeEl = document.getElementById('viewHome');
-  if (!homeEl) return;
+  const containers = [
+    document.getElementById('viewHome'),
+    document.getElementById('viewVendor'),
+    document.getElementById('vendorDashboard'),
+    document.getElementById('app')
+  ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
 
   const metaByLabel = {
     outlet: { val: totalOutlets, sub: null },
@@ -190,51 +224,74 @@ function updateStats() {
     confirm: { val: completedCount, sub: `Pending: ${pendingConfCount}` }
   };
 
-  const labelNodes = Array.from(homeEl.querySelectorAll('div, span, p')).filter(el => {
-    if (el.children.length > 0) return false;
-    if (el.closest('header, nav')) return false;
-    const t = (el.textContent || '').trim().toLowerCase();
-    return Object.prototype.hasOwnProperty.call(metaByLabel, t);
-  });
-
-  labelNodes.forEach((lblEl) => {
-    const key = (lblEl.textContent || '').trim().toLowerCase();
-    const info = metaByLabel[key];
-    if (!info) return;
-
-    const col = lblEl.parentElement;
-    if (!col) return;
-
-    const numNodes = Array.from(col.querySelectorAll('div, span, p, strong')).filter(n => {
-      if (n === lblEl || n.children.length > 0) return false;
-      const raw = (n.textContent || '').trim();
-      return /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw);
-    });
-    if (numNodes.length > 0) {
-      numNodes[numNodes.length - 1].textContent = String(info.val);
-    }
-
-    if (info.sub) {
-      let pendBadge = col.querySelector('[data-pending-sub="1"]');
-      if (!pendBadge) {
-        pendBadge = document.createElement('div');
-        pendBadge.dataset.pendingSub = '1';
-        pendBadge.className = 'text-[10px] font-semibold text-amber-700 mt-0.5';
-        col.appendChild(pendBadge);
+  containers.forEach(rootEl => {
+    rootEl.querySelectorAll('div, span').forEach(el => {
+      const t = (el.textContent || '').trim();
+      if (/^0[1-4]$/.test(t) && el.children.length === 0 && !el.closest('header, nav')) {
+        const card = el.closest('[class*="rounded"]') || el.parentElement;
+        if (card && card.parentElement && card.parentElement.children.length === 4) {
+          card.parentElement.style.display = 'none';
+        } else if (card) {
+          card.style.display = 'none';
+        }
       }
-      pendBadge.textContent = info.sub;
+    });
+
+    rootEl.querySelectorAll('div').forEach(el => {
+      if (el.closest('header, nav')) return;
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (txt.includes('akses cepat lapangan') && el.children.length <= 6) {
+        const box = el.closest('section, div[id], div.px-4, div.mt-4') || el.parentElement;
+        if (box) box.style.display = 'none';
+      }
+    });
+
+    const labelNodes = Array.from(rootEl.querySelectorAll('div, span, p')).filter(el => {
+      if (el.children.length > 0) return false;
+      if (el.closest('header, nav')) return false;
+      const t = (el.textContent || '').trim().toLowerCase();
+      return Object.prototype.hasOwnProperty.call(metaByLabel, t);
+    });
+
+    labelNodes.forEach((lblEl) => {
+      const key = (lblEl.textContent || '').trim().toLowerCase();
+      const info = metaByLabel[key];
+      if (!info) return;
+
+      const col = lblEl.parentElement;
+      if (!col) return;
+
+      const numNodes = Array.from(col.querySelectorAll('div, span, p, strong')).filter(n => {
+        if (n === lblEl || n.children.length > 0) return false;
+        const raw = (n.textContent || '').trim();
+        return /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw);
+      });
+      if (numNodes.length > 0) {
+        numNodes[numNodes.length - 1].textContent = String(info.val);
+      }
+
+      if (info.sub) {
+        let pendBadge = col.querySelector('[data-pending-sub="1"]');
+        if (!pendBadge) {
+          pendBadge = document.createElement('div');
+          pendBadge.dataset.pendingSub = '1';
+          pendBadge.className = 'text-[10px] font-semibold text-amber-700 mt-0.5';
+          col.appendChild(pendBadge);
+        }
+        pendBadge.textContent = info.sub;
+      }
+    });
+
+    const activeDocTitle = Array.from(rootEl.querySelectorAll('div, span, p')).find(el =>
+      el.children.length === 0 && /total dokumen aktif/i.test((el.textContent || '').trim())
+    );
+    if (activeDocTitle && activeDocTitle.parentElement) {
+      const activeNum = Array.from(activeDocTitle.parentElement.querySelectorAll('div, span, p, strong')).find(n =>
+        n !== activeDocTitle && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim())
+      );
+      if (activeNum) activeNum.textContent = String(totalDealing);
     }
   });
-
-  const activeDocTitle = Array.from(homeEl.querySelectorAll('div, span, p')).find(el =>
-    el.children.length === 0 && /total dokumen aktif/i.test((el.textContent || '').trim())
-  );
-  if (activeDocTitle && activeDocTitle.parentElement) {
-    const activeNum = Array.from(activeDocTitle.parentElement.querySelectorAll('div, span, p, strong')).find(n =>
-      n !== activeDocTitle && n.children.length === 0 && /^\d+$/.test((n.textContent || '').trim())
-    );
-    if (activeNum) activeNum.textContent = String(totalDealing);
-  }
 }
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
@@ -337,6 +394,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
