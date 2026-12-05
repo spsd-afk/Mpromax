@@ -636,9 +636,13 @@ function confirmExecutionInternal(sessionUser, payload) {
 /**
  * Fungsi baca foto khusus tahap EXECUTION dari sheet Log_Execution_Confirm (Read-Only)
  */
+
+/**
+ * Baca foto khusus tahap EXECUTION dari Log_Execution_Confirm & kolom Foto_Execution_URL
+ */
 function getVendorExecutionPhotos(user, data) {
-  const targetDoc = String((data && (data.docNo || data.DOCNO)) || '').trim().toUpperCase();
-  if (!targetDoc) return { success: true, photos: [] };
+  const targetDoc = String((data && (data.docNo || data.DOCNO)) || (user && (user.docNo || user.DOCNO)) || '').trim().toUpperCase();
+  if (!targetDoc) return { success: true, photos: [], debug: 'no_docno' };
 
   const urls = [];
   const pushUrl = (val) => {
@@ -648,38 +652,48 @@ function getVendorExecutionPhotos(user, data) {
     });
   };
 
-  try {
-    const logSheet = getSheet_(SHEETS.LOG_EXEC);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // 1. Baca langsung sheet Log_Execution_Confirm (atau sheet log eksekusi mana pun)
+  const logSheet = ss.getSheetByName('Log_Execution_Confirm') || (typeof SHEETS !== 'undefined' && SHEETS.LOG_EXEC ? ss.getSheetByName(SHEETS.LOG_EXEC) : null);
+  if (logSheet && logSheet.getLastRow() > 1) {
     const lVals = logSheet.getDataRange().getValues();
+    const lHdr = lVals[0].map(h => String(h || '').trim().toLowerCase());
     for (let r = 1; r < lVals.length; r++) {
       const rowStr = lVals[r].map(c => String(c || '').trim());
-      const matchDoc = rowStr.some(cell => cell.toUpperCase() === targetDoc || cell.toUpperCase().indexOf(targetDoc + '-L') === 0);
+      const matchDoc = rowStr.some(cell => {
+        const up = cell.toUpperCase();
+        return up === targetDoc || up.indexOf(targetDoc + '-L') === 0 || up.indexOf(targetDoc) !== -1;
+      });
       if (matchDoc) {
-        rowStr.forEach(cell => { if (cell.indexOf('http') !== -1) pushUrl(cell); });
+        rowStr.forEach((cell, cIdx) => {
+          const hName = lHdr[cIdx] || '';
+          if (cell.indexOf('http') !== -1 && !hName.includes('dealing')) {
+            pushUrl(cell);
+          }
+        });
       }
     }
-  } catch (_) {}
+  }
 
-  // Cek juga jika ada kolom Foto_Execution_URL / Foto_Pemasangan di Transaksi_SPSD
-  try {
-    const trxSheet = getSheet_(SHEETS.TRANSAKSI);
+  // 2. Cek juga kolom foto eksekusi di sheet Transaksi_SPSD
+  const trxSheet = ss.getSheetByName('Transaksi_SPSD') || (typeof SHEETS !== 'undefined' && SHEETS.TRANSAKSI ? ss.getSheetByName(SHEETS.TRANSAKSI) : null);
+  if (trxSheet && trxSheet.getLastRow() > 1) {
     const tVals = trxSheet.getDataRange().getValues();
-    if (tVals.length > 1) {
-      const hdr = tVals[0].map(h => String(h || '').trim());
-      const docIdx = Math.max(0, hdr.indexOf('DOCNO'));
-      for (let r = 1; r < tVals.length; r++) {
-        if (String(tVals[r][docIdx] || '').trim().toUpperCase() === targetDoc) {
-          hdr.forEach((h, cIdx) => {
-            const hl = h.toLowerCase();
-            if ((hl.includes('exec') || hl.includes('pasang') || hl.includes('bukti')) && hl.includes('foto')) {
-              pushUrl(tVals[r][cIdx]);
-            }
-          });
-          break;
-        }
+    const tHdr = tVals[0].map(h => String(h || '').trim());
+    const docIdx = Math.max(0, tHdr.findIndex(h => h.toUpperCase() === 'DOCNO'));
+    for (let r = 1; r < tVals.length; r++) {
+      if (String(tVals[r][docIdx] || '').trim().toUpperCase() === targetDoc) {
+        tHdr.forEach((h, cIdx) => {
+          const hl = h.toLowerCase();
+          if ((hl.includes('exec') || hl.includes('pasang') || hl.includes('bukti')) && hl.includes('foto')) {
+            pushUrl(tVals[r][cIdx]);
+          }
+        });
+        break;
       }
     }
-  } catch (_) {}
+  }
 
-  return { success: true, photos: urls };
+  return { success: true, photos: urls, docNo: targetDoc };
 }
