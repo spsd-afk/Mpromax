@@ -45,7 +45,6 @@ async function loadDashboardData(silent = false) {
     if (res.catalogs && Object.keys(res.catalogs).length > 0) {
       appState.catalogs = res.catalogs;
     }
-    // Pertahankan daftar outlet jika server mengirim array valid
     if (Array.isArray(res.outlets)) {
       appState.outletList = res.outlets;
     }
