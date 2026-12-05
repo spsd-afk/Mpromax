@@ -2161,7 +2161,7 @@ function printVendorExecutionDocument(docNo) {
   Object.keys(trx).forEach(k => {
     const kl = k.toLowerCase();
     const val = trx[k];
-    const isExecField = kl.includes('exec') || kl.includes('pasang') || kl.includes('vendor') || kl.includes('bast');
+    const isExecField = kl.includes('exec') || kl.includes('pasang') || kl.includes('vendor') || kl.includes('bast') || kl.includes('bukti');
     if ((kl.includes('foto') || kl.includes('photo')) && isExecField && !kl.includes('dealing')) {
       if (Array.isArray(val)) {
         val.forEach(v => pushExecUrl(typeof v === 'string' ? v : (v && (v.url || v.dataUrl || v.link))));
@@ -2292,4 +2292,5 @@ function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 

@@ -424,10 +424,52 @@ function migrateDatabaseV2(user, data) {
 
 
 
+function attachExecPhotosToAllTrx_(trxArray) {
+  if (!Array.isArray(trxArray) || trxArray.length === 0) return;
+  const mapByDoc = {};
+  try {
+    const logSheet = getSheet_(SHEETS.LOG_EXEC);
+    const lVals = logSheet.getDataRange().getValues();
+    for (let r = 1; r < lVals.length; r++) {
+      const row = lVals[r];
+      let foundDoc = '';
+      const urls = [];
+      for (let c = 0; c < row.length; c++) {
+        const cell = String(row[c] || '').trim();
+        if (!cell) continue;
+        if (!foundDoc && /^D\d{3,}-\d{8}-\d{6}/i.test(cell)) {
+          foundDoc = cell.replace(/-L\d+$/i, '').trim();
+        }
+        if (cell.indexOf('http') !== -1) {
+          cell.split(/[\s,;|]+/).forEach(u => {
+            if (u.indexOf('http') === 0 && urls.indexOf(u) === -1) urls.push(u);
+          });
+        }
+      }
+      if (foundDoc && urls.length > 0) {
+        if (!mapByDoc[foundDoc]) mapByDoc[foundDoc] = [];
+        urls.forEach(u => { if (mapByDoc[foundDoc].indexOf(u) === -1) mapByDoc[foundDoc].push(u); });
+      }
+    }
+  } catch (_) {}
+
+  trxArray.forEach(t => {
+    if (!t) return;
+    const dNo = String(t.DOCNO || t.docNo || '').trim();
+    const list = (mapByDoc[dNo] || []).slice();
+    if (t.Foto_Execution_URL) {
+      String(t.Foto_Execution_URL).split(/[\s,;|]+/).forEach(u => {
+        if (u.indexOf('http') === 0 && list.indexOf(u) === -1) list.push(u);
+      });
+    }
+    t.executionPhotos = list;
+  });
+}
 function getDashboardData(user) {
   const ss = SpreadsheetApp.openById(getProp_('DB_SPREADSHEET_ID'));
   const shTrx = ss.getSheetByName('Transaksi_SPSD');
-  if (!shTrx || shTrx.getLastRow() <= 1) return { success: true, transaksi: [] };
+  if (!shTrx || shTrx.getLastRow() <= 1) attachExecPhotosToAllTrx_(list);
+  return { success: true, transaksi: [] };
 
   // Peta rincian item per DOCNO dari Detail_Item
       // Kumpulkan foto khusus tahap EXECUTION dari Log_Execution_Confirm agar terpisah dari foto DEALING
@@ -569,6 +611,26 @@ function submitVendorExecution(sessionUser, payload) {
   if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
 
   const photoUrls = saveActivityPhotos_('EXECUTION', sessionUser.userId, payload.photos || []);
+  try {
+    const _tSheet = getSheet_(SHEETS.TRANSAKSI);
+    const _tVals = _tSheet.getDataRange().getValues();
+    if (_tVals.length > 1 && Array.isArray(photoUrls) && photoUrls.length > 0) {
+      const _hdr = _tVals[0].map(h => String(h || '').trim());
+      let _execCol = _hdr.indexOf('Foto_Execution_URL');
+      if (_execCol === -1) {
+        _execCol = _hdr.length;
+        _tSheet.getRange(1, _execCol + 1).setValue('Foto_Execution_URL');
+      }
+      const _docCol = Math.max(0, _hdr.indexOf('DOCNO'));
+      const _targetDoc = String((typeof docNo !== 'undefined' ? docNo : (data && (data.docNo || data.DOCNO))) || '').trim();
+      for (let _r = 1; _r < _tVals.length; _r++) {
+        if (String(_tVals[_r][_docCol] || '').trim() === _targetDoc) {
+          _tSheet.getRange(_r + 1, _execCol + 1).setValue(photoUrls.join(', '));
+          break;
+        }
+      }
+    }
+  } catch (_errSaveExec) {}
 
   // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
   const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
@@ -629,5 +691,6 @@ function confirmExecutionInternal(sessionUser, payload) {
   trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
   return { success: true, docNo: docNo, status: nextStatus };
 }
+
 
 
