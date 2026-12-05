@@ -217,13 +217,6 @@ function updateStats() {
     document.getElementById('app')
   ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
 
-  const metaByLabel = {
-    outlet: { val: totalOutlets, sub: null },
-    dealing: { val: totalDealing, sub: null },
-    execution: { val: executedCount, sub: `Pending: ${pendingExecCount}` },
-    confirm: { val: completedCount, sub: `Pending: ${pendingConfCount}` }
-  };
-
   containers.forEach(rootEl => {
     rootEl.querySelectorAll('div, span').forEach(el => {
       const t = (el.textContent || '').trim();
@@ -246,41 +239,39 @@ function updateStats() {
       }
     });
 
-    const labelNodes = Array.from(rootEl.querySelectorAll('div, span, p')).filter(el => {
-      if (el.children.length > 0) return false;
-      if (el.closest('header, nav')) return false;
+    const sampleLabel = Array.from(rootEl.querySelectorAll('div, span, p')).find(el => {
+      if (el.children.length > 0 || el.closest('header, nav')) return false;
       const t = (el.textContent || '').trim().toLowerCase();
-      return Object.prototype.hasOwnProperty.call(metaByLabel, t);
+      return t === 'outlet' || t === 'dealing' || t === 'execution' || t === 'confirm';
     });
 
-    labelNodes.forEach((lblEl) => {
-      const key = (lblEl.textContent || '').trim().toLowerCase();
-      const info = metaByLabel[key];
-      if (!info) return;
-
-      const col = lblEl.parentElement;
-      if (!col) return;
-
-      const numNodes = Array.from(col.querySelectorAll('div, span, p, strong')).filter(n => {
-        if (n === lblEl || n.children.length > 0) return false;
-        const raw = (n.textContent || '').trim();
-        return /^\d+$/.test(raw) && !/^0[1-4]$/.test(raw);
-      });
-      if (numNodes.length > 0) {
-        numNodes[numNodes.length - 1].textContent = String(info.val);
+    if (sampleLabel) {
+      const row4 = sampleLabel.closest('.grid, [class*="grid-cols"]');
+      if (row4) {
+        row4.className = 'grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-3';
+        row4.innerHTML = `
+          <div class="px-1.5 flex flex-col items-center">
+            <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+            <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
+          </div>
+          <div class="px-1.5 flex flex-col items-center">
+            <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+            <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
+          </div>
+          <div class="px-1.5 flex flex-col items-center">
+            <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+            <div class="text-[11px] text-slate-600 mt-1">Execution</div>
+            <div class="text-[10px] text-amber-700 mt-1 leading-tight">Pending: <strong class="font-bold">${pendingExecCount}</strong></div>
+            <div class="text-[10px] text-amber-700 mt-0.5 leading-tight">Mapped: <strong class="font-bold">${mappedCount}</strong></div>
+          </div>
+          <div class="px-1.5 flex flex-col items-center">
+            <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+            <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
+            <div class="text-[10px] text-amber-700 mt-1 leading-tight">Pending: <strong class="font-bold">${pendingConfCount}</strong></div>
+          </div>
+        `;
       }
-
-      if (info.sub) {
-        let pendBadge = col.querySelector('[data-pending-sub="1"]');
-        if (!pendBadge) {
-          pendBadge = document.createElement('div');
-          pendBadge.dataset.pendingSub = '1';
-          pendBadge.className = 'text-[10px] font-semibold text-amber-700 mt-0.5';
-          col.appendChild(pendBadge);
-        }
-        pendBadge.textContent = info.sub;
-      }
-    });
+    }
 
     const activeDocTitle = Array.from(rootEl.querySelectorAll('div, span, p')).find(el =>
       el.children.length === 0 && /total dokumen aktif/i.test((el.textContent || '').trim())
@@ -394,6 +385,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
