@@ -2097,7 +2097,7 @@ function toRenderableDriveImageUrl(rawUrl) {
   return u;
 }
 
-function printVendorExecutionDocument(docNo) {
+async function printVendorExecutionDocument(docNo) {
   const targetDoc = String(docNo || '').trim().toUpperCase();
 
   const candidates = [];
@@ -2115,6 +2115,16 @@ function printVendorExecutionDocument(docNo) {
 
   const trx = candidates.find(t => t && String(t.DOCNO || t.docNo || '').trim().toUpperCase() === targetDoc);
   if (!trx) return alert('Data dokumen eksekusi tidak ditemukan.');
+
+  // Tarik foto khusus tahap EXECUTION langsung dari sheet Log_Execution_Confirm
+  let fetchedExecPhotos = [];
+  if (typeof callGasApi === 'function') {
+    try {
+      const pRes = await callGasApi('getVendorExecutionPhotos', { user: appState.sessionUser, docNo: trx.DOCNO });
+      const list = (pRes && (pRes.photos || (pRes.data && pRes.data.photos))) || [];
+      if (Array.isArray(list)) fetchedExecPhotos = list;
+    } catch (_) {}
+  }
 
   const outlets = typeof getEffectiveOutletsWithDeals === 'function'
     ? getEffectiveOutletsWithDeals()
@@ -2154,7 +2164,7 @@ function printVendorExecutionDocument(docNo) {
     }
   };
 
-  if (Array.isArray(trx.executionPhotos)) {
+  if (Array.isArray(fetchedExecPhotos)) fetchedExecPhotos.forEach(pushExecUrl);`r`n  if (Array.isArray(trx.executionPhotos)) {
     trx.executionPhotos.forEach(pushExecUrl);
   }
 
@@ -2292,5 +2302,6 @@ function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
