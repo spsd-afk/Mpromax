@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MPromax – Mayora Promo & Agreement Execution</title>
+  <title>MPromax â€“ Mayora Promo & Agreement Execution</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f1f5f9; }
@@ -205,7 +205,7 @@
           userId: userId,
           pin: pin
         });
-        sessionUser = res.user || res.data || { id: userId, nama: userId, role: currentLoginType };
+        sessionUser = res.user || res.data || { ...res, id: res.userId || userId };
         localStorage.setItem('mpromax_user', JSON.stringify(sessionUser));
         enterApp();
       } catch (err) {
