@@ -1615,7 +1615,7 @@ function showSpsdSubmittedChoiceModal({ docNo, outletId, namaOutlet, brandProgra
   `;
 }
 
-function printSpsdDocument(docNo) {
+async function printSpsdDocument(docNo) {
   const allTrx = appState.dashboardCache?.transaksi || [];
   const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
   if (!trx) return alert('Dokumen SPSD tidak ditemukan.');
@@ -1636,6 +1636,14 @@ function printSpsdDocument(docNo) {
         </tr>`).join('')
     : `<tr><td colspan="5" style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#64748b;">Sesuai lampiran item SPSD</td></tr>`;
 
+  let serverDealPhotos = [];
+  if (typeof callGasApi === 'function') {
+    try {
+      const pRes = await callGasApi('getVendorExecutionPhotos', { user: appState.sessionUser, docNo: trx.DOCNO });
+      const pData = (pRes && pRes.data) ? pRes.data : pRes;
+      if (Array.isArray(pData?.dealingPhotos)) serverDealPhotos = pData.dealingPhotos;
+    } catch (_) {}
+  }
   const win = window.open('', '_blank', 'width=820,height=900');
   if (!win) return alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak SPSD.');
 
@@ -2334,6 +2342,9 @@ async function printVendorExecutionDocument(docNo) {
 
   const candidates = [];
   if (typeof appState !== 'undefined' && appState) {
+    if (appState.dashboardCache && Array.isArray(appState.dashboardCache.transaksi)) {
+      candidates.push(...appState.dashboardCache.transaksi);
+    }
     Object.keys(appState).forEach(k => {
       if (Array.isArray(appState[k])) candidates.push(...appState[k]);
     });
@@ -2518,6 +2529,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 

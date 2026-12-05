@@ -935,10 +935,17 @@ function confirmExecutionInternal(sessionUser, payload) {
 }
 function getVendorExecutionPhotos(user, data) {
   const targetDoc = String((data && (data.docNo || data.DOCNO)) || (user && (user.docNo || user.DOCNO)) || '').trim().toUpperCase();
-  if (!targetDoc) return { success: true, photos: [], executionPhotos: [], confirmationPhotos: [], statusAlur: '' };
+  if (!targetDoc) return { success: true, photos: [], dealingPhotos: [], executionPhotos: [], confirmationPhotos: [], statusAlur: '' };
 
+  const dealUrls = [];
   const execUrls = [];
   const confUrls = [];
+  const pushDeal = (val) => {
+    String(val || '').split(/[\s,;|]+/).forEach(u => {
+      const norm = normalizeDriveThumbUrl_(u);
+      if (norm.indexOf('http') === 0 && dealUrls.indexOf(norm) === -1) dealUrls.push(norm);
+    });
+  };
   const pushExec = (val) => {
     String(val || '').split(/[\s,;|]+/).forEach(u => {
       const norm = normalizeDriveThumbUrl_(u);
@@ -1096,6 +1103,7 @@ function backfillMissingExecutionLogs_() {
     }
   }
 }
+
 
 
 
