@@ -1,42 +1,59 @@
-﻿(function setupAutoModalFix() {
-  function syncModalState(el) {
-    if (!el || !el.classList) return;
-    if (el.classList.contains('hidden')) {
-      el.style.display = 'none';
-      el.style.visibility = 'hidden';
-      el.style.pointerEvents = 'none';
-    } else if (el.style.display === 'none') {
-      el.style.display = 'flex';
-      el.style.visibility = 'visible';
-      el.style.pointerEvents = 'auto';
-    }
+﻿(function installDefinitiveModalController() {
+  function showModalEl(el) {
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.style.setProperty('display', 'flex', 'important');
+    el.style.setProperty('visibility', 'visible', 'important');
+    el.style.setProperty('opacity', '1', 'important');
+    el.style.setProperty('pointer-events', 'auto', 'important');
   }
 
-  function initObserver() {
-    document.querySelectorAll('[id*="modal" i], .fixed.inset-0').forEach(el => {
-      syncModalState(el);
-      new MutationObserver(() => syncModalState(el)).observe(el, {
-        attributes: true,
-        attributeFilter: ['class']
-      });
+  function hideModalEl(el) {
+    if (!el) return;
+    el.classList.add('hidden');
+    el.style.setProperty('display', 'none', 'important');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    el.style.setProperty('pointer-events', 'none', 'important');
+  }
+
+  window.forceUnlockScreen = function() {
+    ['modalOutletDetail', 'modalVendorExec', 'modalAction', 'modalOutlet', 'modalSpsd'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('hidden')) hideModalEl(el);
     });
-  }
+    if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
+    document.body.style.overflow = '';
+    document.body.style.pointerEvents = 'auto';
+  };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initObserver);
-  } else {
-    initObserver();
-  }
+  window.closeOutletDetailModal = function() {
+    hideModalEl(document.getElementById('modalOutletDetail'));
+    window.forceUnlockScreen();
+  };
 
-  // Pastikan setiap klik kartu/tombol langsung membuka kunci layar jika sempat tertahan
+  // Tangkap klik pada tombol buka detail maupun tombol tutup (✕ / Tutup / backdrop)
   document.addEventListener('click', (e) => {
-    const btn = e.target.closest('[onclick*="openOutletDetailModal"], [onclick*="openActionModal"]');
-    if (btn) {
-      document.body.style.overflow = '';
-      document.body.style.pointerEvents = 'auto';
-      if (typeof toggleGlobalSaveLock === 'function') toggleGlobalSaveLock(false);
+    const openTrigger = e.target.closest('[onclick*="openOutletDetailModal"]');
+    if (openTrigger) {
+      window.forceUnlockScreen();
+      setTimeout(() => {
+        const m = document.getElementById('modalOutletDetail');
+        if (m) showModalEl(m);
+      }, 0);
+      return;
+    }
+
+    const detailModal = document.getElementById('modalOutletDetail');
+    if (detailModal && !detailModal.classList.contains('hidden')) {
+      const closeBtn = e.target.closest('#modalOutletDetail [onclick*="close"], #modalOutletDetail button[aria-label="Close"]');
+      if (closeBtn || e.target === detailModal) {
+        e.preventDefault();
+        window.closeOutletDetailModal();
+      }
     }
   }, true);
+
+  window.addEventListener('pageshow', window.forceUnlockScreen);
 })();
 function forceUnlockScreen() {
   ['modalOutletDetail', 'modalVendorExec', 'modalAction', 'modalOutlet', 'modalSpsd'].forEach(id => {
@@ -1000,6 +1017,7 @@ function openOutletDetailModal(outletId) {
 
 function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
+  if (modal) { modal.classList.remove('hidden'); modal.style.setProperty('display', 'flex', 'important'); modal.style.setProperty('visibility', 'visible', 'important'); modal.style.setProperty('pointer-events', 'auto', 'important'); }
   if (modal) { modal.classList.remove('hidden'); modal.style.display = 'flex'; modal.style.visibility = 'visible'; modal.style.pointerEvents = 'auto'; }
   if (modal) {
     modal.classList.add('hidden');
@@ -2066,10 +2084,22 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
 
 
 
+function toRenderableDriveImageUrl(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!u) return '';
+  // Ekstrak File ID dari berbagai format link Google Drive (/file/d/ID/view, ?id=ID, lh3, dll)
+  const mPath = u.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
+  const mQuery = u.match(/[?&]id=([a-zA-Z0-9_-]{20,})/);
+  const fileId = (mPath && mPath[1]) || (mQuery && mQuery[1]);
+  if (fileId) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;
+  }
+  return u;
+}
+
 function printVendorExecutionDocument(docNo) {
   const targetDoc = String(docNo || '').trim().toUpperCase();
 
-  // Cari transaksi dari seluruh kemungkinan penyimpanan di appState maupun outlet
   const candidates = [];
   if (typeof appState !== 'undefined' && appState) {
     Object.keys(appState).forEach(k => {
@@ -2115,24 +2145,36 @@ function printVendorExecutionDocument(docNo) {
       }).join('')
     : '<tr><td colspan="5" style="text-align:center;">Tidak ada rincian item</td></tr>';
 
-  const photoUrls = [];
+  // Kumpulkan seluruh foto bukti eksekusi / pemasangan (dan konversi link Google Drive agar tampil di <img>)
+  const rawPhotoUrls = [];
   Object.keys(trx).forEach(k => {
     const kl = k.toLowerCase();
-    const val = String(trx[k] || '').trim();
-    if ((kl.includes('foto') || kl.includes('photo')) && !kl.includes('dealing') && val.startsWith('http')) {
-      val.split(/[\s,;|]+/).forEach(u => {
-        if (u.startsWith('http') && !photoUrls.includes(u)) photoUrls.push(u);
-      });
+    const val = trx[k];
+    if ((kl.includes('foto') || kl.includes('photo')) && !kl.includes('dealing')) {
+      if (Array.isArray(val)) {
+        val.forEach(v => {
+          const s = typeof v === 'string' ? v : (v && (v.url || v.dataUrl || v.link));
+          if (s && !rawPhotoUrls.includes(s)) rawPhotoUrls.push(s);
+        });
+      } else if (typeof val === 'string' && val.trim()) {
+        val.split(/[\s,;|]+/).forEach(u => {
+          if ((u.startsWith('http') || u.startsWith('data:image')) && !rawPhotoUrls.includes(u)) {
+            rawPhotoUrls.push(u);
+          }
+        });
+      }
     }
   });
+
+  const photoUrls = rawPhotoUrls.map(toRenderableDriveImageUrl).filter(Boolean);
 
   const photosHtml = photoUrls.length
     ? `<div style="margin-top:14px;">
         <div style="font-weight:bold; font-size:12px; margin-bottom:6px; border-bottom:1px solid #cbd5e1; padding-bottom:4px;">LAMPIRAN FOTO BUKTI EKSEKUSI LAPANGAN (${photoUrls.length} FOTO)</div>
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
           ${photoUrls.map((u, i) => `
-            <div style="border:1px solid #cbd5e1; padding:4px; border-radius:4px; text-align:center;">
-              <img src="${u}" style="width:100%; height:135px; object-fit:cover; display:block;" onerror="this.style.display='none'">
+            <div style="border:1px solid #cbd5e1; padding:4px; border-radius:4px; text-align:center; break-inside:avoid;">
+              <img src="${u}" referrerpolicy="no-referrer" style="width:100%; height:145px; object-fit:cover; display:block; background:#f8fafc;">
               <div style="font-size:10px; color:#475569; margin-top:3px;">Foto Bukti #${i + 1}</div>
             </div>
           `).join('')}
@@ -2161,7 +2203,7 @@ function printVendorExecutionDocument(docNo) {
         table.grid { width: 100%; border-collapse: collapse; margin-top: 6px; }
         table.grid th, table.grid td { border: 1px solid #94a3b8; padding: 6px 8px; font-size: 11px; }
         table.grid th { background: #f1f5f9; text-align: left; }
-        .sign-box { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 28px; text-align: center; }
+        .sign-box { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 28px; text-align: center; break-inside: avoid; }
         .sign-line { border-top: 1px solid #0f172a; margin-top: 55px; padding-top: 4px; font-weight: bold; }
         @media print { .no-print { display: none; } body { margin: 10px; } }
       </style>
