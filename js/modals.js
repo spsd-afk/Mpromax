@@ -758,6 +758,118 @@ function buildDriveStandardPhotoName_(aktivitas, seqNum) {
   return `${akt}_${cleanId}_${dd}${mm}${yyyy}_${seqNum || 1}.jpg`;
 }
 
+function resolveActivePhotoContext_() {
+  let outletName = '';
+  let outletAddress = '';
+  let aktivitas = 'DOKUMENTASI';
+
+  const isVisible = (id) => {
+    const el = document.getElementById(id);
+    return el && el.style.display !== 'none' && !el.classList.contains('hidden');
+  };
+
+  const findOutletById = (oid) => {
+    const target = String(oid || '').trim().toUpperCase();
+    if (!target) return null;
+    const list = (typeof getEffectiveOutletsWithDeals === 'function')
+      ? getEffectiveOutletsWithDeals()
+      : ((typeof appState !== 'undefined' && Array.isArray(appState.outletList)) ? appState.outletList : []);
+    return list.find(o => String(o.Outlet_ID || o.outletId || '').trim().toUpperCase() === target) || null;
+  };
+
+  const findTrxByDoc = (docNo) => {
+    const target = String(docNo || '').trim().toUpperCase();
+    if (!target) return null;
+    const list = (typeof appState !== 'undefined' && appState.dashboardCache && Array.isArray(appState.dashboardCache.transaksi))
+      ? appState.dashboardCache.transaksi : [];
+    return list.find(t => String(t.DOCNO || t.docNo || '').trim().toUpperCase() === target) || null;
+  };
+
+  if (isVisible('modalInternalConf')) {
+    aktivitas = 'KONFIRMASI LAPANGAN';
+    const docTxt = document.querySelector('#modalInternalConf h3')?.textContent?.trim() || '';
+    const trx = findTrxByDoc(docTxt);
+    const out = trx ? (trx.outletInfo || findOutletById(trx.Outlet_ID)) : null;
+    outletName = out?.Nama_Outlet || document.querySelector('#modalInternalConf .font-extrabold.text-slate-800')?.textContent?.trim() || '';
+    outletAddress = [out?.Alamat_Lengkap, out?.Kecamatan, out?.Kab_Kota].filter(Boolean).join(', ');
+  } else if (isVisible('modalVendorExec')) {
+    aktivitas = 'EKSEKUSI PEMASANGAN';
+    const docTxt = document.querySelector('#modalVendorExec h3')?.textContent?.trim() || '';
+    const trx = findTrxByDoc(docTxt);
+    const out = trx ? (trx.outletInfo || findOutletById(trx.Outlet_ID)) : null;
+    outletName = out?.Nama_Outlet || document.querySelector('#modalVendorExec .font-extrabold.text-slate-800')?.textContent?.trim() || '';
+    outletAddress = [out?.Alamat_Lengkap, out?.Kecamatan, out?.Kab_Kota].filter(Boolean).join(', ');
+  } else if (isVisible('modalDealing') || isVisible('modalAddDealing')) {
+    aktivitas = 'DEALING';
+    const selOut = (typeof selectedDealingOutlet !== 'undefined' && selectedDealingOutlet) ? selectedDealingOutlet : null;
+    if (selOut) {
+      outletName = selOut.Nama_Outlet || '';
+      outletAddress = [selOut.Alamat_Lengkap, selOut.Kecamatan, selOut.Kab_Kota].filter(Boolean).join(', ');
+    } else {
+      const mEl = document.getElementById('modalDealing') || document.getElementById('modalAddDealing');
+      outletName = mEl?.querySelector('.font-extrabold.text-slate-800')?.textContent?.trim() || '';
+    }
+  } else {
+    aktivitas = 'SURVEY OUTLET';
+    const namaInp = document.getElementById('outletNama') || document.querySelector('[name="Nama_Outlet"]');
+    const almtInp = document.getElementById('outletAlamat') || document.querySelector('[name="Alamat_Lengkap"]');
+    const kecInp  = document.getElementById('outletKecamatan') || document.querySelector('[name="Kecamatan"]');
+    const kabInp  = document.getElementById('outletKabKota') || document.querySelector('[name="Kab_Kota"]');
+    outletName = namaInp?.value?.trim() || '';
+    outletAddress = [almtInp?.value?.trim(), kecInp?.value?.trim(), kabInp?.value?.trim()].filter(Boolean).join(', ');
+  }
+
+  return { aktivitas, outletName, outletAddress };
+}
+
+function fitCanvasSingleLine_(ctx, text, maxWidth, startSize, minSize, fontWeight, fontFamily) {
+  let size = startSize;
+  const clean = String(text || '').trim();
+  while (size > minSize) {
+    ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(clean).width <= maxWidth) break;
+    size -= 1;
+  }
+  ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+  let out = clean;
+  if (ctx.measureText(out).width > maxWidth) {
+    while (out.length > 4 && ctx.measureText(out + '...').width > maxWidth) {
+      out = out.slice(0, -1);
+    }
+    out += '...';
+  }
+  return { text: out, size };
+}
+
+function wrapCanvasLines_(ctx, text, maxWidth, fontSize, maxLines, fontWeight, fontFamily) {
+  ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines = [];
+  let current = '';
+  for (let i = 0; i < words.length; i++) {
+    const test = current ? (current + ' ' + words[i]) : words[i];
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = words[i];
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  if (lines.length === maxLines && words.length > 0) {
+    let last = lines[maxLines - 1];
+    if (ctx.measureText(last).width > maxWidth) {
+      while (last.length > 4 && ctx.measureText(last + '...').width > maxWidth) {
+        last = last.slice(0, -1);
+      }
+      lines[maxLines - 1] = last + '...';
+    }
+  }
+  return lines;
+}
+
 function compressImageUnder100KB(file, maxBytes = 100 * 1024, meta = {}) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -773,8 +885,12 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024, meta = {}) {
         let dataUrl = '';
         let byteSize = Infinity;
 
-        const aktLabel = String(meta.aktivitas || 'DOKUMENTASI').trim().toUpperCase();
+        const autoCtx = resolveActivePhotoContext_();
+        const aktLabel = String(meta.aktivitas || autoCtx.aktivitas || 'DOKUMENTASI').trim().toUpperCase();
+        const outletTitle = String(meta.outletName || autoCtx.outletName || 'OUTLET').trim().toUpperCase();
+        const outletAddr = String(meta.outletAddress || autoCtx.outletAddress || '').trim();
         const driveFileName = meta.driveFileName || buildDriveStandardPhotoName_(aktLabel, meta.seq || 1);
+
         const now = new Date();
         const tsStr = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
           ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
@@ -791,39 +907,67 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024, meta = {}) {
           ctx.clearRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
 
-          // Auto-Timestamp & Keterangan Aktivitas (format nama file Drive)
-          const bannerH = Math.max(44, Math.round(h * 0.085));
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          const padX = Math.max(12, Math.round(w * 0.028));
+          const padY = Math.max(8, Math.round(h * 0.012));
+          const maxTextW = w - (padX * 2);
+
+          const baseTitleSize = Math.max(12, Math.round(w * 0.028));
+          const baseAddrSize  = Math.max(10, Math.round(w * 0.022));
+          const baseTimeSize  = Math.max(10, Math.round(w * 0.021));
+
+          const titleFit = fitCanvasSingleLine_(ctx, outletTitle, maxTextW, baseTitleSize, 9, 'bold', 'sans-serif');
+          const addrLines = outletAddr
+            ? wrapCanvasLines_(ctx, outletAddr, maxTextW, baseAddrSize, 2, 'normal', 'sans-serif')
+            : [];
+          const timeFit = fitCanvasSingleLine_(ctx, `${tsStr}  •  ${aktLabel}`, maxTextW, baseTimeSize, 8, 'bold', 'sans-serif');
+
+          const lineGap = Math.max(4, Math.round(baseAddrSize * 0.32));
+          const bannerH = padY + titleFit.size +
+            (addrLines.length ? (addrLines.length * (baseAddrSize + lineGap)) : 0) +
+            lineGap + timeFit.size + padY;
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.80)';
           ctx.fillRect(0, h - bannerH, w, bannerH);
 
-          const fontSizeMain = Math.max(12, Math.round(bannerH * 0.35));
-          const fontSizeSub  = Math.max(11, Math.round(bannerH * 0.31));
-          const padX = Math.max(12, Math.round(w * 0.02));
-
+          let curY = h - bannerH + padY + titleFit.size;
           ctx.fillStyle = '#fde047';
-          ctx.font = `bold ${fontSizeMain}px monospace, sans-serif`;
-          ctx.fillText(`${aktLabel} | ${driveFileName}`, padX, h - bannerH + fontSizeMain + 5);
+          ctx.font = `bold ${titleFit.size}px sans-serif`;
+          ctx.fillText(titleFit.text, padX, curY);
 
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `bold ${fontSizeSub}px sans-serif`;
-          ctx.fillText(`TIMESTAMP: ${tsStr}`, padX, h - Math.max(7, Math.round(bannerH * 0.16)));
+          if (addrLines.length) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `${baseAddrSize}px sans-serif`;
+            addrLines.forEach(ln => {
+              curY += baseAddrSize + lineGap;
+              ctx.fillText(ln, padX, curY);
+            });
+          }
+
+          curY += timeFit.size + lineGap;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = `bold ${timeFit.size}px sans-serif`;
+          ctx.fillText(timeFit.text, padX, curY);
 
           dataUrl = canvas.toDataURL('image/jpeg', quality);
           const base64 = dataUrl.split(',')[1] || '';
           byteSize = Math.ceil((base64.length * 3) / 4);
-
           if (byteSize <= maxBytes) break;
-          if (quality > 0.45) quality -= 0.12;
-          else { maxDim = Math.round(maxDim * 0.78); quality = 0.65; }
+
+          if (quality > 0.48) {
+            quality -= 0.1;
+          } else {
+            maxDim = Math.round(maxDim * 0.82);
+            quality = 0.65;
+          }
         }
 
-        const base64Final = dataUrl.split(',')[1];
+        const base64 = dataUrl.split(',')[1] || '';
         resolve({
           fileName: driveFileName,
           mimeType: 'image/jpeg',
-          base64: base64Final,
-          dataUrl: dataUrl,
-          sizeKB: Math.round(byteSize / 1024)
+          base64,
+          dataUrl,
+          sizeBytes: byteSize
         });
       };
       img.src = e.target.result;
@@ -1431,7 +1575,7 @@ function renderDealingPhotoPreviews() {
   
   if (!listEl) return;
   listEl.innerHTML = selectedDealingPhotos.map((p, idx) => `
-    <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+    <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-[3/4]">
       <img src="${p.dataUrl}" class="w-full h-full object-cover">
       <button type="button" onclick="removeDealingPhoto(${idx})" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">✕</button>
     </div>
@@ -2032,7 +2176,7 @@ async function handleAddVendorExecPhotos(inputEl) {
   const listEl = document.getElementById('vendorExecPhotoList');
   if (listEl) {
     listEl.innerHTML = selectedVendorExecPhotos.map((p, idx) => `
-      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-[3/4]">
         <img src="${p.dataUrl}" class="w-full h-full object-cover">
         <button type="button" onclick="selectedVendorExecPhotos.splice(${idx},1);this.parentElement.remove();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold">✕</button>
       </div>
@@ -2216,7 +2360,7 @@ async function handleAddConfPhotos(inputEl) {
   const listEl = document.getElementById('confPhotoList');
   if (listEl) {
     listEl.innerHTML = selectedConfPhotos.map((p, idx) => `
-      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-square">
+      <div class="relative rounded-xl overflow-hidden border border-slate-200 aspect-[3/4]">
         <img src="${p.dataUrl}" class="w-full h-full object-cover">
         <button type="button" onclick="selectedConfPhotos.splice(${idx},1);this.parentElement.remove();" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold">✕</button>
       </div>
@@ -2553,6 +2697,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
