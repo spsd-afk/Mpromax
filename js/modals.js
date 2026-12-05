@@ -249,7 +249,7 @@ function toggleGlobalSaveLock(locked, message = 'Menyimpan data...') {
   if (!blocker) {
     blocker = document.createElement('div');
     blocker.id = 'globalSaveBlocker';
-    blocker.className = 'fixed inset-0 z-[80] bg-slate-950/65 backdrop-blur-xs hidden items-center justify-center p-6';
+    blocker.className = 'fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center p-6';
     blocker.innerHTML = `
       <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl border border-slate-100 space-y-3">
         <div class="w-12 h-12 mx-auto rounded-full border-4 border-rose-100 border-t-rose-600 animate-spin"></div>
@@ -792,21 +792,21 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024, meta = {}) {
           ctx.drawImage(img, 0, 0, w, h);
 
           // Auto-Timestamp & Keterangan Aktivitas (format nama file Drive)
-          const bannerH = Math.max(38, Math.round(h * 0.075));
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          const bannerH = Math.max(44, Math.round(h * 0.085));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
           ctx.fillRect(0, h - bannerH, w, bannerH);
 
-          const fontSizeMain = Math.max(11, Math.round(bannerH * 0.34));
-          const fontSizeSub  = Math.max(10, Math.round(bannerH * 0.28));
-          const padX = Math.max(10, Math.round(w * 0.018));
+          const fontSizeMain = Math.max(12, Math.round(bannerH * 0.35));
+          const fontSizeSub  = Math.max(11, Math.round(bannerH * 0.31));
+          const padX = Math.max(12, Math.round(w * 0.02));
 
-          ctx.fillStyle = '#facc15';
+          ctx.fillStyle = '#fde047';
           ctx.font = `bold ${fontSizeMain}px monospace, sans-serif`;
-          ctx.fillText(`${aktLabel} • ${driveFileName}`, padX, h - bannerH + fontSizeMain + 4);
+          ctx.fillText(`${aktLabel} | ${driveFileName}`, padX, h - bannerH + fontSizeMain + 5);
 
-          ctx.fillStyle = '#f8fafc';
-          ctx.font = `${fontSizeSub}px sans-serif`;
-          ctx.fillText(`Waktu: ${tsStr}`, padX, h - Math.max(6, Math.round(bannerH * 0.16)));
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `bold ${fontSizeSub}px sans-serif`;
+          ctx.fillText(`TIMESTAMP: ${tsStr}`, padX, h - Math.max(7, Math.round(bannerH * 0.16)));
 
           dataUrl = canvas.toDataURL('image/jpeg', quality);
           const base64 = dataUrl.split(',')[1] || '';
@@ -2026,7 +2026,8 @@ async function handleSubmitVendorExec(e, docNo) {
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
       try {
-        await callGasApi('submitVendorExecution', {
+        toggleGlobalSaveLock(true, 'Mengunggah foto & mengirim laporan eksekusi...');
+        const resExec = await callGasApi('submitVendorExecution', {
           user: appState.sessionUser,
           docNo,
           realisasiItems,
@@ -2036,9 +2037,16 @@ async function handleSubmitVendorExec(e, docNo) {
           lng: pos.coords.longitude
         });
 
-        // Optimistic Real-Time update
+        // Optimistic Real-Time update termasuk foto eksekusi ke cache lokal
         const trx = (appState.dashboardCache.transaksi || []).find(t => String(t.DOCNO || '').trim() === String(docNo).trim());
-        if (trx) trx.Status_Alur = 'MENUNGGU KONFIRMASI';
+        if (trx) {
+          trx.Status_Alur = 'MENUNGGU KONFIRMASI';
+          const uploadedUrls = (resExec && resExec.data && Array.isArray(resExec.data.photoUrls) && resExec.data.photoUrls.length)
+            ? resExec.data.photoUrls
+            : selectedVendorExecPhotos.map(p => p.dataUrl);
+          trx.executionPhotos = uploadedUrls;
+          trx.Foto_Execution_URL = uploadedUrls.join(', ');
+        }
         if (typeof updateStats === 'function') updateStats();
         if (typeof renderTransaksiCards === 'function') renderTransaksiCards();
 
@@ -2423,7 +2431,7 @@ async function printVendorExecutionDocument(docNo) {
     return `<div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-top:8px;">` +
       list.map((src, i) => `
         <div style="border:1px solid #cbd5e1; border-radius:8px; padding:6px; text-align:center; background:#f8fafc;">
-          <img src="${src}" style="width:100%; height:190px; object-fit:cover; border-radius:6px;" onerror="this.style.display='none'">
+          <img src="${src}" style="width:100%; aspect-ratio:4/3; object-fit:contain; background:#0f172a; border-radius:6px;" onerror="this.style.display='none'">
           <div style="font-size:10px; color:#334155; font-weight:bold; margin-top:5px;">${labelPrefix} #${i + 1}</div>
         </div>
       `).join('') +
@@ -2510,6 +2518,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
