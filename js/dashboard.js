@@ -234,7 +234,7 @@ function updateStats() {
     const pendingConfCount = Math.max(0, executedCount - completedCount);
 
     const pillHtml = (count) => `
-      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1">
+      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1 whitespace-nowrap">
         Pending: <strong class="font-bold ml-1">${count}</strong>
       </span>
     `;
@@ -242,131 +242,124 @@ function updateStats() {
     const applyToRoot = (rootEl) => {
       if (!rootEl) return;
 
-      rootEl.querySelectorAll("div, span").forEach(el => {
-        const t = (el.textContent || "").trim();
-        if (/^0[1-4]$/.test(t) && el.children.length === 0 && !el.closest("header, nav")) {
-          const card = el.closest("[class*='rounded']") || el.parentElement;
-          if (card && card.parentElement && card.parentElement.children.length === 4) {
-            card.parentElement.style.display = "none";
-          } else if (card) {
-            card.style.display = "none";
-          }
-        }
-      });
-
-      rootEl.querySelectorAll("div").forEach(el => {
-        if (el.closest("header, nav")) return;
-        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-        if (txt.includes("akses cepat lapangan") && el.children.length <= 6) {
-          const box = el.closest("section, div[id], div.px-4, div.mt-4") || el.parentElement;
-          if (box) box.style.display = "none";
-        }
-      });
-
-      const activeDocTitle = Array.from(rootEl.querySelectorAll("div, span, p, a, button")).find(el =>
-        el.children.length === 0 && /^(total dokumen aktif|lihat semua)$/i.test((el.textContent || "").trim())
+      // Sembunyikan kartu circle 01-04 lama
+      const circleLabels = Array.from(rootEl.querySelectorAll("div, span")).filter(el =>
+        el.children.length === 0 && /^0[1-4]$/.test((el.textContent || "").trim()) && !el.closest("header, nav")
       );
-      if (activeDocTitle) {
-        const topRow = activeDocTitle.closest(".flex, .grid, [class*='justify-between']") || activeDocTitle.parentElement;
-        if (topRow) topRow.style.display = "none";
-      }
+      circleLabels.forEach(el => {
+        const card = el.closest("[class*='rounded']") || el.parentElement;
+        if (card) card.style.display = "none";
+      });
 
-      const mappedBetween = rootEl.querySelector("[data-mapped-between='1']");
-      if (mappedBetween) mappedBetween.remove();
+      // Sembunyikan bagian Akses Cepat Lapangan
+      rootEl.querySelectorAll("div, h2, h3, p, span").forEach(el => {
+        if (el.closest("header, nav") || el.children.length > 2) return;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (txt === "akses cepat lapangan") {
+          const sectionBox = el.closest("section, div.mb-4, div.mt-4, div.px-4") || el.parentElement;
+          if (sectionBox) sectionBox.style.display = "none";
+        }
+      });
 
-      const sampleLabel = Array.from(rootEl.querySelectorAll("div, span, p")).find(el => {
+      // Sembunyikan Total Dokumen Aktif & Lihat Semua
+      rootEl.querySelectorAll("div, span, p, a, button").forEach(el => {
+        if (el.closest("header, nav") || el.children.length > 1) return;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (txt === "total dokumen aktif" || txt === "lihat semua") {
+          const rowBox = el.closest(".flex, .grid, [class*='justify-between']") || el.parentElement;
+          if (rowBox) rowBox.style.display = "none";
+        }
+      });
+
+      // Cari container grid statistik (baik grid lama maupun yang sudah dibuat)
+      const statLabels = Array.from(rootEl.querySelectorAll("div, span, p")).filter(el => {
         if (el.children.length > 0 || el.closest("header, nav")) return false;
         const t = (el.textContent || "").trim().toLowerCase();
         return t === "outlet" || t === "dealing" || t === "mapping" || t === "execution" || t === "confirm";
       });
 
-      if (sampleLabel) {
-        const statGrid = sampleLabel.closest(".grid, [class*='grid-cols']");
-        if (statGrid) {
-          statGrid.setAttribute("data-stats-managed", "1");
-          const isVendorContainer = isVendorMode || Boolean(rootEl.closest("#viewVendor, #vendorDashboard"));
+      const targetGrid = statLabels.length > 0
+        ? statLabels[0].closest(".grid, [class*='grid-cols']")
+        : null;
 
-          if (isVendorContainer) {
-            statGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2";
-            statGrid.innerHTML = `
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
-                ${pillHtml(pendingMapCount)}
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Execution</div>
-                ${pillHtml(pendingExecCount)}
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
-                ${pillHtml(pendingConfCount)}
-              </div>
-            `;
-          } else {
-            statGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2";
-            statGrid.innerHTML = `
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Outlet</div>
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Dealing</div>
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Mapping</div>
-                ${pillHtml(pendingMapCount)}
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Execution</div>
-                ${pillHtml(pendingExecCount)}
-              </div>
-              <div class="px-1 flex flex-col items-center">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Confirm</div>
-                ${pillHtml(pendingConfCount)}
-              </div>
-            `;
-          }
+      if (targetGrid) {
+        const isVendorContainer = isVendorMode || Boolean(rootEl.closest("#viewVendor, #vendorDashboard"));
+        if (isVendorContainer) {
+          targetGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2";
+          targetGrid.innerHTML = `
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
+              ${pillHtml(pendingMapCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
+              ${pillHtml(pendingExecCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+              ${pillHtml(pendingConfCount)}
+            </div>
+          `;
+        } else {
+          targetGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2";
+          targetGrid.innerHTML = `
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Outlet</div>
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
+              ${pillHtml(pendingMapCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
+              ${pillHtml(pendingExecCount)}
+            </div>
+            <div class="px-1 flex flex-col items-center min-w-0">
+              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+              ${pillHtml(pendingConfCount)}
+            </div>
+          `;
         }
       }
     };
 
-    const containers = [
-      document.getElementById("viewHome"),
-      document.getElementById("viewVendor"),
-      document.getElementById("vendorDashboard"),
-      document.getElementById("app"),
-      document.body
-    ].filter((el, idx, arr) => el && arr.indexOf(el) === idx);
+    applyToRoot(document.body);
 
-    containers.forEach(applyToRoot);
-
-    if (!window.__statsGuardInstalled && document.body) {
-      window.__statsGuardInstalled = true;
-      let guardTimer = null;
+    if (!window.__statsObserver && document.body) {
+      window.__statsObserver = true;
+      let timer = null;
       const obs = new MutationObserver(() => {
-        const hasOutletInVendor = isVendorMode && Array.from(document.querySelectorAll("div, span, p")).some(
-          el => el.children.length === 0 && (el.textContent || "").trim().toLowerCase() === "outlet"
-        );
-        if (hasOutletInVendor) {
-          clearTimeout(guardTimer);
-          guardTimer = setTimeout(() => updateStats(), 50);
+        const hasLegacyOrOutletInVendor = Array.from(document.querySelectorAll("div, span")).some(el => {
+          if (el.children.length > 0 || el.closest("header, nav")) return false;
+          const t = (el.textContent || "").trim();
+          if (/^0[1-4]$/.test(t)) return true;
+          if (isVendorMode && t.toLowerCase() === "outlet") return true;
+          return false;
+        });
+        if (hasLegacyOrOutletInVendor) {
+          clearTimeout(timer);
+          timer = setTimeout(() => updateStats(), 60);
         }
       });
       obs.observe(document.body, { childList: true, subtree: true });
     }
   } catch (err) {
-    console.warn("updateStats guard:", err);
+    console.warn("updateStats error:", err);
   }
 }
 function selectStageFilter(stage) {
@@ -470,6 +463,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
