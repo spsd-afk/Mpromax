@@ -430,7 +430,28 @@ function getDashboardData(user) {
   if (!shTrx || shTrx.getLastRow() <= 1) return { success: true, transaksi: [] };
 
   // Peta rincian item per DOCNO dari Detail_Item
-  const itemsByDoc = {};
+      // Kumpulkan foto khusus tahap EXECUTION dari Log_Execution_Confirm agar terpisah dari foto DEALING
+    const execPhotosByDoc = {};
+    try {
+      const logRows = readAll_(SHEETS.LOG_EXEC);
+      logRows.forEach(lg => {
+        const dNo = String(lg.DOCNO || '').trim();
+        if (!dNo) return;
+        if (!execPhotosByDoc[dNo]) execPhotosByDoc[dNo] = [];
+        Object.keys(lg).forEach(k => {
+          const kl = k.toLowerCase();
+          const v = String(lg[k] || '').trim();
+          if ((kl.includes('foto') || kl.includes('photo') || kl.includes('url')) && v.indexOf('http') !== -1) {
+            v.split(/[\s,;|]+/).forEach(u => {
+              if (u.indexOf('http') === 0 && execPhotosByDoc[dNo].indexOf(u) === -1) {
+                execPhotosByDoc[dNo].push(u);
+              }
+            });
+          }
+        });
+      });
+    } catch (_) {}
+    const itemsByDoc = {};
   try {
     const shDet = getSheet_(SHEETS.DETAIL_ITEM);
     if (shDet && shDet.getLastRow() > 1) {
@@ -608,4 +629,5 @@ function confirmExecutionInternal(sessionUser, payload) {
   trxSheet.getRange(rowFound, stIdx + 1).setValue(nextStatus);
   return { success: true, docNo: docNo, status: nextStatus };
 }
+
 

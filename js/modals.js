@@ -2145,26 +2145,48 @@ function printVendorExecutionDocument(docNo) {
       }).join('')
     : '<tr><td colspan="5" style="text-align:center;">Tidak ada rincian item</td></tr>';
 
-  // Kumpulkan seluruh foto bukti eksekusi / pemasangan (dan konversi link Google Drive agar tampil di <img>)
+  // Ambil HANYA foto bukti eksekusi Vendor (abaikan Foto_Dealing_URL & Foto_1..10 milik tahap Dealing)
   const rawPhotoUrls = [];
+  const pushExecUrl = (u) => {
+    const s = String(u || '').trim();
+    if ((s.startsWith('http') || s.startsWith('data:image')) && !rawPhotoUrls.includes(s)) {
+      rawPhotoUrls.push(s);
+    }
+  };
+
+  if (Array.isArray(trx.executionPhotos)) {
+    trx.executionPhotos.forEach(pushExecUrl);
+  }
+
   Object.keys(trx).forEach(k => {
     const kl = k.toLowerCase();
     const val = trx[k];
-    if ((kl.includes('foto') || kl.includes('photo')) && !kl.includes('dealing')) {
+    const isExecField = kl.includes('exec') || kl.includes('pasang') || kl.includes('vendor') || kl.includes('bast');
+    if ((kl.includes('foto') || kl.includes('photo')) && isExecField && !kl.includes('dealing')) {
       if (Array.isArray(val)) {
-        val.forEach(v => {
-          const s = typeof v === 'string' ? v : (v && (v.url || v.dataUrl || v.link));
-          if (s && !rawPhotoUrls.includes(s)) rawPhotoUrls.push(s);
-        });
+        val.forEach(v => pushExecUrl(typeof v === 'string' ? v : (v && (v.url || v.dataUrl || v.link))));
       } else if (typeof val === 'string' && val.trim()) {
-        val.split(/[\s,;|]+/).forEach(u => {
-          if ((u.startsWith('http') || u.startsWith('data:image')) && !rawPhotoUrls.includes(u)) {
-            rawPhotoUrls.push(u);
-          }
-        });
+        val.split(/[\s,;|]+/).forEach(pushExecUrl);
       }
     }
   });
+
+  // Cek juga daftar log eksekusi di appState jika tersedia
+  if (typeof appState !== 'undefined' && appState) {
+    ['logs', 'executionLogs', 'logExecList'].forEach(logKey => {
+      if (Array.isArray(appState[logKey])) {
+        appState[logKey].forEach(lg => {
+          if (lg && String(lg.DOCNO || '').trim().toUpperCase() === targetDoc) {
+            Object.keys(lg).forEach(lk => {
+              if (lk.toLowerCase().includes('foto') || lk.toLowerCase().includes('photo') || lk.toLowerCase().includes('url')) {
+                String(lg[lk] || '').split(/[\s,;|]+/).forEach(pushExecUrl);
+              }
+            });
+          }
+        });
+      }
+    });
+  }
 
   const photoUrls = rawPhotoUrls.map(toRenderableDriveImageUrl).filter(Boolean);
 
@@ -2270,3 +2292,4 @@ function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
