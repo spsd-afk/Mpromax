@@ -216,3 +216,6 @@ function renderOutletCards() {
   }
   container.innerHTML = outlets.map(buildOutletMasterCard).join('');
 }
+
+if (typeof enforceRoleUiRestrictions === 'function') { const _origRender = window.renderDashboard; if (typeof _origRender === 'function') { window.renderDashboard = function(...a) { const r = _origRender.apply(this, a); enforceRoleUiRestrictions(); return r; }; } }
+

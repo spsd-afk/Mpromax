@@ -1,4 +1,25 @@
-﻿let selectedOutletPhotos = [];
+﻿function getNormalizedUserRole() {
+  const u = appState.sessionUser || {};
+  return String(u.role || u.userType || u.jabatan || '').trim().toUpperCase();
+}
+function isVendorUser() {
+  return getNormalizedUserRole() === 'VENDOR' || String(appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
+}
+function isAdminUser() {
+  const r = getNormalizedUserRole();
+  return r.includes('ADMIN') || r === 'HO' || r === 'RFPM';
+}
+function canCreateOutletOrDealing() {
+  return !isVendorUser() && !isAdminUser();
+}
+function enforceRoleUiRestrictions() {
+  if (canCreateOutletOrDealing()) return;
+  document.querySelectorAll('[onclick*="openNewOutletModal"], [onclick*="openDealingModal"], #btnNewOutlet, #navAddOutlet').forEach(el => {
+    el.style.display = 'none';
+  });
+}
+document.addEventListener('DOMContentLoaded', () => setTimeout(enforceRoleUiRestrictions, 300));
+let selectedOutletPhotos = [];
 let selectedDealingPhotos = [];
 let dealingItemRows = [];
 
@@ -386,6 +407,7 @@ function ensureOutletModalDom() {
 }
 
 function openNewOutletModal() {
+  if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Anda tidak memiliki izin mendaftarkan outlet baru.');
   const modal = ensureOutletModalDom();
   modal.classList.remove('hidden');
   modal.style.display = 'flex';
@@ -640,7 +662,8 @@ function openOutletDetailModal(outletId) {
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
   if (!outlet) return alert('Data outlet tidak ditemukan.');
 
-  const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
+  const isVendor = isVendorUser();
+  const canDeal = canCreateOutletOrDealing();
   const deals = Array.isArray(outlet.deals) ? outlet.deals : [];
 
   let modal = document.getElementById('modalOutletDetail');
@@ -681,7 +704,7 @@ function openOutletDetailModal(outletId) {
     : `
       <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
         <p class="text-xs font-semibold text-slate-500">Belum ada dokumen Dealing (SPSD)</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">${isVendor ? 'Belum ada SPK/SPSD yang diterbitkan untuk akun Anda di outlet ini.' : 'Klik tombol "+ Buat Dealing Baru" di atas untuk mengajukan SPSD.'}</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">${!canDeal ? 'Belum ada dokumen SPSD yang tersedia untuk akun Anda di outlet ini.' : 'Klik tombol "+ Buat Dealing Baru" di atas untuk mengajukan SPSD.'}</p>
       </div>`;
 
   modal.innerHTML = `
@@ -1016,6 +1039,7 @@ function renderDealingPhotoPreviews() {
 }
 
 function openDealingModalForOutlet(outletId) {
+  if (!canCreateOutletOrDealing()) return alert('Akses ditolak: Role Admin hanya fokus pada Mapping AP dan tidak dapat membuat Dealing baru.');
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : (appState.outletList || []);
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
   if (!outlet) return alert('Data outlet tidak ditemukan.');
@@ -1133,7 +1157,8 @@ function openActionModal(docNo, status) {
   const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
   if (!trx) return alert(`Dokumen ${docNo} tidak ditemukan. Silakan muat ulang.`);
 
-  const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
+  const isVendor = isVendorUser();
+  const canDeal = canCreateOutletOrDealing();
   const st = String(trx.Status_Alur || status || '').toUpperCase();
 
   if (!isVendor && (st.includes('MAPPING') || st.includes('VERIFIKASI'))) {
@@ -1236,3 +1261,4 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
     alert(err.message || 'Gagal menyimpan Mapping AP.');
   }
 }
+
