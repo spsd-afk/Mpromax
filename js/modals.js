@@ -1,6 +1,8 @@
 ﻿let selectedOutletPhotos = [];
+let selectedDealingPhotos = [];
+let dealingItemRows = [];
 
-function toggleGlobalSaveLock(locked, message = 'Menyimpan data outlet & mengunggah foto...') {
+function toggleGlobalSaveLock(locked, message = 'Menyimpan data & mengunggah foto...') {
   document.querySelectorAll('button, input, select, textarea').forEach(el => {
     if (locked) {
       if (!el.disabled) {
@@ -61,16 +63,16 @@ function showOutletSuccessModal(info) {
           </svg>
         </div>
         <span class="inline-block px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">
-          Master Outlet Tersimpan
+          Data Tersimpan
         </span>
-        <h3 class="text-lg font-extrabold">Registrasi Berhasil!</h3>
-        <p class="text-xs text-emerald-50 mt-0.5">Data outlet & foto telah masuk ke sistem</p>
+        <h3 class="text-lg font-extrabold">Berhasil Disimpan!</h3>
+        <p class="text-xs text-emerald-50 mt-0.5">Dokumen & foto kamera telah masuk ke sistem</p>
       </div>
 
       <div class="p-5 space-y-4 text-xs">
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">ID Outlet Terdaftar</span>
-          <span class="text-xl font-black tracking-wide text-slate-900 font-mono mt-0.5 block">${info.outletId}</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Kode Dokumen / ID</span>
+          <span class="text-lg font-black tracking-wide text-slate-900 font-mono mt-0.5 block">${info.outletId}</span>
         </div>
 
         <div class="space-y-2 text-slate-600 bg-white rounded-xl border border-slate-100 p-3">
@@ -79,22 +81,22 @@ function showOutletSuccessModal(info) {
             <span class="font-bold text-slate-800 text-right">${info.namaOutlet}</span>
           </div>
           <div class="flex justify-between gap-2">
-            <span class="text-slate-400">Tipe</span>
+            <span class="text-slate-400">Keterangan</span>
             <span class="font-semibold text-slate-700 text-right">${info.tipeOutlet}</span>
           </div>
           <div class="flex justify-between gap-2">
-            <span class="text-slate-400">Wilayah</span>
+            <span class="text-slate-400">Detail</span>
             <span class="font-semibold text-slate-700 text-right">${info.kabKota}, ${info.provinsi}</span>
           </div>
           <div class="flex justify-between gap-2">
             <span class="text-slate-400">Lampiran</span>
-            <span class="font-semibold text-emerald-600 text-right">${info.photoCount} Foto Terunggah</span>
+            <span class="font-semibold text-emerald-600 text-right">${info.photoCount} Foto Kamera</span>
           </div>
         </div>
 
         <div class="flex flex-col gap-2 pt-1">
           <button type="button" onclick="closeOutletSuccessModal(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-lg shadow-emerald-200">
-            Selesai & Lihat Daftar Outlet
+            Selesai
           </button>
         </div>
       </div>
@@ -111,11 +113,83 @@ function closeOutletSuccessModal(switchToOutletTab = false) {
     modal.classList.add('hidden');
     modal.style.display = 'none';
   }
-  if (switchToOutletTab && typeof switchTab === 'function') {
-    switchBottomTab('OUTLETS');
+  if (switchToOutletTab && typeof switchBottomTab === 'function') {
+    switchBottomTab('HOME');
   }
 }
 
+/* =========================================================
+   HELPER KATALOG DATABASE & FORMAT RUPIAH
+   ========================================================= */
+function extractCatalogList(possibleKeys, categoryFilter = '') {
+  const cats = appState.catalogs || {};
+  let rawList = [];
+
+  for (const k of possibleKeys) {
+    if (Array.isArray(cats[k]) && cats[k].length) {
+      rawList = cats[k];
+      break;
+    }
+  }
+
+  // Fallback jika semua item berada di satu array gabungan (misal catalogs.items / catalogs.masterItem)
+  if (!rawList.length) {
+    for (const k of ['items', 'masterItem', 'Master_Item', 'katalog', 'allItems']) {
+      if (Array.isArray(cats[k]) && cats[k].length) {
+        rawList = cats[k];
+        break;
+      }
+    }
+  }
+
+  if (categoryFilter && rawList.length) {
+    const filtered = rawList.filter(row => {
+      if (typeof row === 'string') return true;
+      const kat = String(row.Kategori || row.kategori || row.Jenis || row.jenis || row.Type || '').toUpperCase();
+      return !kat || kat.includes(categoryFilter.toUpperCase());
+    });
+    if (filtered.length) rawList = filtered;
+  }
+
+  return rawList.map(row => {
+    if (typeof row === 'string') {
+      return { label: row.trim(), value: row.trim(), satuan: 'PCS' };
+    }
+    const name =
+      row.Nama_Brand || row.Brand || row.brand ||
+      row.Nama_Program || row.Jenis_Program || row.Program || row.program ||
+      row.Nama_Item || row.Item || row.namaItem || row.Nama_Material || row.Nama_Kompensasi ||
+      Object.values(row).find(v => typeof v === 'string' && v.trim().length > 1) || '';
+    const satuan = row.Satuan || row.satuan || row.Unit || row.unit || 'PCS';
+    return {
+      label: String(name).trim(),
+      value: String(name).trim(),
+      satuan: String(satuan).trim().toUpperCase()
+    };
+  }).filter(x => x.value);
+}
+
+function formatRupiahInput(el) {
+  if (!el) return;
+  const digits = el.value.replace(/\D/g, '');
+  el.dataset.rawNumber = digits;
+  if (!digits) {
+    el.value = '';
+    return;
+  }
+  el.value = 'Rp ' + Number(digits).toLocaleString('id-ID');
+}
+
+function getRawRupiahNumber(elId) {
+  const el = document.getElementById(elId);
+  if (!el) return '0';
+  const digits = (el.dataset.rawNumber || el.value || '').replace(/\D/g, '');
+  return digits || '0';
+}
+
+/* =========================================================
+   01. MODAL REGISTRASI OUTLET BARU (KAMERA ONLY)
+   ========================================================= */
 function ensureOutletModalDom() {
   let modal = document.getElementById('modalOutlet');
   if (!modal) {
@@ -211,19 +285,14 @@ function ensureOutletModalDom() {
 
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="flex items-center justify-between">
-              <label class="font-bold text-slate-700">Foto Outlet * <span id="photoCounterBadge" class="text-rose-600">(0/10)</span></label>
-              <span class="text-[10px] text-slate-500">Auto-kompres maks. 100 KB/foto</span>
+              <label class="font-bold text-slate-700">Foto Outlet (Kamera Langsung) * <span id="photoCounterBadge" class="text-rose-600">(0/10)</span></label>
+              <span class="text-[10px] text-slate-500">Auto-kompres ≤ 100 KB</span>
             </div>
-            <div class="flex gap-2">
-              <label class="flex-1 py-2 px-3 rounded-xl bg-rose-50 text-rose-700 font-semibold text-center cursor-pointer border border-rose-200">
-                + Ambil Kamera
-                <input id="outCameraInput" type="file" accept="image/*" capture="environment" onchange="handleAddOutletPhotos(this)" class="hidden">
-              </label>
-              <label class="flex-1 py-2 px-3 rounded-xl bg-white text-slate-700 font-semibold text-center cursor-pointer border border-slate-200">
-                + Pilih Galeri (Multi)
-                <input id="outGalleryInput" type="file" accept="image/*" multiple onchange="handleAddOutletPhotos(this)" class="hidden">
-              </label>
-            </div>
+            <label class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-center cursor-pointer flex items-center justify-center gap-2 shadow-xs">
+              <span>📷 Ambil Foto dari Kamera</span>
+              <input id="outCameraInput" type="file" accept="image/*" capture="environment" onchange="handleAddOutletPhotos(this)" class="hidden">
+            </label>
+            <p class="text-[10px] text-slate-500 text-center">Wajib menggunakan kamera langsung di lokasi toko (akses galeri dinonaktifkan).</p>
             <p id="photoCompressStatus" class="text-[11px] text-slate-500 hidden"></p>
             <div id="outletPhotoPreviewList" class="grid grid-cols-4 gap-2 pt-1"></div>
           </div>
@@ -390,7 +459,7 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
         }
 
         const base64Final = dataUrl.split(',')[1];
-        const cleanName = (file.name || 'outlet.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+        const cleanName = (file.name || 'camera_capture.jpg').replace(/\.[^.]+$/, '') + '.jpg';
         resolve({
           fileName: cleanName,
           mimeType: 'image/jpeg',
@@ -405,6 +474,17 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
   });
 }
 
+function validateRealTimeCameraFile(file) {
+  if (!file) return false;
+  // Tolak file lama dari galeri (jika selisih waktu file > 3 menit dari sekarang)
+  const ageMs = Math.abs(Date.now() - (file.lastModified || Date.now()));
+  if (file.lastModified && ageMs > 3 * 60 * 1000) {
+    alert('Foto terdeteksi berasal dari file lama/galeri. Harap ambil foto baru secara langsung menggunakan kamera!');
+    return false;
+  }
+  return true;
+}
+
 async function handleAddOutletPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
@@ -416,21 +496,23 @@ async function handleAddOutletPhotos(inputEl) {
     return;
   }
 
-  const toProcess = files.slice(0, remaining);
+  const validFiles = files.slice(0, remaining).filter(validateRealTimeCameraFile);
+  if (!validFiles.length) return;
+
   const statusEl = document.getElementById('photoCompressStatus');
   if (statusEl) {
     statusEl.classList.remove('hidden');
-    statusEl.textContent = `Mengompres ${toProcess.length} foto ke <= 100 KB...`;
+    statusEl.textContent = `Mengompres ${validFiles.length} foto kamera ke <= 100 KB...`;
   }
 
   try {
-    for (const f of toProcess) {
+    for (const f of validFiles) {
       const compressed = await compressImageUnder100KB(f, 100 * 1024);
       selectedOutletPhotos.push(compressed);
     }
     renderOutletPhotoPreviews();
   } catch (_) {
-    alert('Gagal memproses salah satu file foto.');
+    alert('Gagal memproses foto kamera.');
   } finally {
     if (statusEl) statusEl.classList.add('hidden');
   }
@@ -459,7 +541,7 @@ function renderOutletPhotoPreviews() {
 async function handleCreateOutlet(e) {
   e.preventDefault();
   if (selectedOutletPhotos.length === 0) {
-    alert('Harap lampirkan minimal 1 foto outlet.');
+    alert('Harap ambil minimal 1 foto outlet menggunakan kamera.');
     return;
   }
 
@@ -513,14 +595,9 @@ async function handleCreateOutlet(e) {
   }
 }
 
-function openActionModal(trxId, status) {
-  alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
-}
-
-
-let selectedDealingPhotos = [];
-let dealingItemRows = [];
-
+/* =========================================================
+   DETAIL OUTLET & DAFTAR KODE DEALING (SPSD) DI DALAMNYA
+   ========================================================= */
 function openOutletDetailModal(outletId) {
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
@@ -568,7 +645,7 @@ function openOutletDetailModal(outletId) {
     : `
       <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
         <p class="text-xs font-semibold text-slate-500">Belum ada dokumen Dealing (SPSD)</p>
-        <p class="text-[11px] text-slate-400 mt-0.5">${isVendor ? 'Belum ada SPK/SPSD yang diterbitkan untuk akun Anda di outlet ini.' : 'Klik tombol "+ Buat Dealing Baru" di bawah untuk mengajukan SPSD.'}</p>
+        <p class="text-[11px] text-slate-400 mt-0.5">${isVendor ? 'Belum ada SPK/SPSD yang diterbitkan untuk akun Anda di outlet ini.' : 'Klik tombol "+ Buat Dealing Baru" di atas untuk mengajukan SPSD.'}</p>
       </div>`;
 
   modal.innerHTML = `
@@ -595,7 +672,7 @@ function openOutletDetailModal(outletId) {
 
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
-          <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Kode Dealing / SPSD (${deals.length})</h4>
+          <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Kode Dealing (${deals.length})</h4>
           ${isVendor ? '' : `<button type="button" onclick="openDealingModalForOutlet('${outlet.Outlet_ID}')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold shadow-sm">+ Buat Dealing Baru</button>`}
         </div>
         <div class="space-y-2.5">
@@ -614,6 +691,9 @@ function closeOutletDetailModal() {
   }
 }
 
+/* =========================================================
+   02. FORM PENGAJUAN DEALING / SPSD (DROPDOWN DB + RUPIAH)
+   ========================================================= */
 function ensureDealingModalDom() {
   let modal = document.getElementById('modalDealing');
   if (!modal) {
@@ -645,15 +725,16 @@ function ensureDealingModalDom() {
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Status Negosiasi *</label>
-              <select id="dealStatus" onchange="toggleDealingStatusFields()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold">
+              <select id="dealStatus" onchange="toggleDealingStatusFields()" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-blue-500">
                 <option value="DEALING">DEALING (SETUJU)</option>
                 <option value="NON DEALING">NON DEALING (TOLAK)</option>
               </select>
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Brand *</label>
-              <input id="dealBrand" list="catalogBrandList" type="text" required placeholder="Contoh: ULTRA MILK" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 uppercase">
-              <datalist id="catalogBrandList"></datalist>
+              <select id="dealBrand" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-blue-500">
+                <option value="">-- Pilih Brand --</option>
+              </select>
             </div>
           </div>
 
@@ -665,8 +746,9 @@ function ensureDealingModalDom() {
           <div id="dealingDetailFields" class="space-y-3.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Jenis Program *</label>
-              <input id="dealProgram" list="catalogProgramList" type="text" required placeholder="Contoh: BRANDING TOKO / SEWA PAJANG" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 uppercase">
-              <datalist id="catalogProgramList"></datalist>
+              <select id="dealProgram" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-semibold focus:outline-none focus:border-blue-500">
+                <option value="">-- Pilih Jenis Program --</option>
+              </select>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
@@ -696,17 +778,17 @@ function ensureDealingModalDom() {
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Mulai Kontrak *</label>
-                <input id="dealStart" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                <input id="dealStart" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Akhir Kontrak *</label>
-                <input id="dealEnd" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                <input id="dealEnd" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
               </div>
             </div>
 
             <div>
-              <label class="block font-bold text-slate-700 mb-1">Target Omzet / Bulan (Rp)</label>
-              <input id="dealOmzet" type="number" min="0" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-200">
+              <label class="block font-bold text-slate-700 mb-1">Target Omzet / Bulan (Rupiah)</label>
+              <input id="dealOmzet" type="text" inputmode="numeric" placeholder="Ketik angka, misal: 1000000" oninput="formatRupiahInput(this)" onblur="formatRupiahInput(this)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-800 focus:outline-none focus:border-blue-500">
             </div>
 
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -725,19 +807,14 @@ function ensureDealingModalDom() {
 
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="flex items-center justify-between">
-              <label class="font-bold text-slate-700">Foto Bukti Dealing / Form SPSD * <span id="dealPhotoBadge" class="text-blue-600">(0/10)</span></label>
+              <label class="font-bold text-slate-700">Foto Bukti Dealing (Kamera Langsung) * <span id="dealPhotoBadge" class="text-blue-600">(0/10)</span></label>
               <span class="text-[10px] text-slate-500">Auto-kompres ≤ 100 KB</span>
             </div>
-            <div class="flex gap-2">
-              <label class="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-700 font-semibold text-center cursor-pointer border border-blue-200">
-                + Ambil Kamera
-                <input type="file" accept="image/*" capture="environment" onchange="handleAddDealingPhotos(this)" class="hidden">
-              </label>
-              <label class="flex-1 py-2 px-3 rounded-xl bg-white text-slate-700 font-semibold text-center cursor-pointer border border-slate-200">
-                + Pilih Galeri
-                <input type="file" accept="image/*" multiple onchange="handleAddDealingPhotos(this)" class="hidden">
-              </label>
-            </div>
+            <label class="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-center cursor-pointer flex items-center justify-center gap-2 shadow-xs">
+              <span>📷 Ambil Foto Bukti dari Kamera</span>
+              <input type="file" accept="image/*" capture="environment" onchange="handleAddDealingPhotos(this)" class="hidden">
+            </label>
+            <p class="text-[10px] text-slate-500 text-center">Wajib foto real-time dari kamera (akses galeri dinonaktifkan).</p>
             <div id="dealPhotoPreviewList" class="grid grid-cols-4 gap-2 pt-1"></div>
           </div>
 
@@ -754,15 +831,19 @@ function ensureDealingModalDom() {
 }
 
 function populateDealingCatalogs() {
-  const cats = appState.catalogs || {};
-  const brandList = document.getElementById('catalogBrandList');
-  const progList = document.getElementById('catalogProgramList');
+  const brandSel = document.getElementById('dealBrand');
+  const progSel = document.getElementById('dealProgram');
 
-  if (brandList && Array.isArray(cats.brands)) {
-    brandList.innerHTML = cats.brands.map(b => `<option value="${b.Nama_Brand || b.brand || b}">`).join('');
+  const brands = extractCatalogList(['brands', 'Brands', 'Master_Brand', 'brand']);
+  const programs = extractCatalogList(['programs', 'Programs', 'Master_Program', 'program']);
+
+  if (brandSel) {
+    brandSel.innerHTML = '<option value="">-- Pilih Brand --</option>' +
+      brands.map(b => `<option value="${b.value}">${b.label}</option>`).join('');
   }
-  if (progList && Array.isArray(cats.programs)) {
-    progList.innerHTML = cats.programs.map(p => `<option value="${p.Nama_Program || p.program || p}">`).join('');
+  if (progSel) {
+    progSel.innerHTML = '<option value="">-- Pilih Jenis Program --</option>' +
+      programs.map(p => `<option value="${p.value}">${p.label}</option>`).join('');
   }
 }
 
@@ -796,6 +877,27 @@ function removeDealingItemRow(idx) {
   renderDealingItemRows();
 }
 
+function updateDealingItemCategory(idx, newCat) {
+  if (!dealingItemRows[idx]) return;
+  dealingItemRows[idx].kategori = newCat;
+  dealingItemRows[idx].namaItem = '';
+  renderDealingItemRows();
+}
+
+function updateDealingItemSelection(idx, selectedVal) {
+  if (!dealingItemRows[idx]) return;
+  dealingItemRows[idx].namaItem = selectedVal;
+  const isMat = dealingItemRows[idx].kategori === 'Material Branding';
+  const list = isMat
+    ? extractCatalogList(['materials', 'Materials', 'materialBranding', 'Master_Material', 'material'], 'MATERIAL')
+    : extractCatalogList(['kompensasi', 'Kompensasi', 'compensations', 'Master_Kompensasi'], 'KOMPENSASI');
+  const found = list.find(x => x.value === selectedVal);
+  if (found && found.satuan) {
+    dealingItemRows[idx].satuan = found.satuan;
+  }
+  renderDealingItemRows();
+}
+
 function updateDealingItemField(idx, field, val) {
   if (dealingItemRows[idx]) dealingItemRows[idx][field] = val;
 }
@@ -804,29 +906,42 @@ function renderDealingItemRows() {
   const box = document.getElementById('dealingItemsContainer');
   if (!box) return;
   if (!dealingItemRows.length) {
-    box.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Klik "+ Tambah Item" untuk mengisi material/kompensasi.</p>';
+    box.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Klik "+ Tambah Item" untuk memilih material/kompensasi.</p>';
     return;
   }
 
-  box.innerHTML = dealingItemRows.map((it, idx) => `
+  const matOptions = extractCatalogList(['materials', 'Materials', 'materialBranding', 'Master_Material', 'material'], 'MATERIAL');
+  const kompOptions = extractCatalogList(['kompensasi', 'Kompensasi', 'compensations', 'Master_Kompensasi'], 'KOMPENSASI');
+
+  box.innerHTML = dealingItemRows.map((it, idx) => {
+    const isMat = it.kategori === 'Material Branding';
+    const optList = isMat ? matOptions : kompOptions;
+    const optionsHtml = '<option value="">-- Pilih Item dari Database --</option>' +
+      optList.map(o => `<option value="${o.value}" ${it.namaItem === o.value ? 'selected' : ''}>${o.label}</option>`).join('');
+
+    return `
     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
       <div class="flex items-center justify-between gap-2">
-        <select onchange="updateDealingItemField(${idx}, 'kategori', this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
-          <option value="Material Branding" ${it.kategori === 'Material Branding' ? 'selected' : ''}>Material Branding</option>
-          <option value="Kompensasi" ${it.kategori === 'Kompensasi' ? 'selected' : ''}>Kompensasi</option>
+        <select onchange="updateDealingItemCategory(${idx}, this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700">
+          <option value="Material Branding" ${isMat ? 'selected' : ''}>Material Branding</option>
+          <option value="Kompensasi" ${!isMat ? 'selected' : ''}>Kompensasi</option>
         </select>
         <button type="button" onclick="removeDealingItemRow(${idx})" class="text-rose-600 font-bold text-xs px-1.5">Hapus</button>
       </div>
-      <input type="text" value="${it.namaItem}" oninput="updateDealingItemField(${idx}, 'namaItem', this.value)" placeholder="Nama Item (misal: Spanduk / Rak / Cashback)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px]">
+
+      <select onchange="updateDealingItemSelection(${idx}, this.value)" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800">
+        ${optionsHtml}
+      </select>
+
       <div class="grid grid-cols-5 gap-1.5">
-        <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
-        <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px] uppercase">
-        <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold">
+        <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.dimensiH}" oninput="updateDealingItemField(${idx}, 'dimensiH', this.value)" placeholder="T (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
+        <input type="text" value="${it.satuan}" oninput="updateDealingItemField(${idx}, 'satuan', this.value)" placeholder="Satuan" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] uppercase font-semibold bg-slate-50">
+        <input type="number" min="1" value="${it.qty}" oninput="updateDealingItemField(${idx}, 'qty', this.value)" placeholder="Qty" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold">
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 async function handleAddDealingPhotos(inputEl) {
@@ -836,7 +951,8 @@ async function handleAddDealingPhotos(inputEl) {
   const remaining = 10 - selectedDealingPhotos.length;
   if (remaining <= 0) return alert('Maksimal 10 foto.');
 
-  for (const f of files.slice(0, remaining)) {
+  const validFiles = files.slice(0, remaining).filter(validateRealTimeCameraFile);
+  for (const f of validFiles) {
     const comp = await compressImageUnder100KB(f, 100 * 1024);
     selectedDealingPhotos.push(comp);
   }
@@ -863,7 +979,8 @@ function renderDealingPhotoPreviews() {
 }
 
 function openDealingModalForOutlet(outletId) {
-  const outlet = (appState.outletList || []).find(o => (o.Outlet_ID || o.outletId) === outletId);
+  const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : (appState.outletList || []);
+  const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
   if (!outlet) return alert('Data outlet tidak ditemukan. Silakan tekan tombol refresh.');
 
   const modal = ensureDealingModalDom();
@@ -873,6 +990,12 @@ function openDealingModalForOutlet(outletId) {
   document.getElementById('dealOutletIdBadge').textContent = outletId;
   document.getElementById('dealOutletNameLabel').textContent = outlet.Nama_Outlet || outlet.namaOutlet || '-';
   document.getElementById('dealOutletAddrLabel').textContent = `${outlet.Kecamatan || ''}, ${outlet.Kab_Kota || ''}`;
+
+  const omzetInp = document.getElementById('dealOmzet');
+  if (omzetInp) {
+    omzetInp.value = '';
+    omzetInp.dataset.rawNumber = '';
+  }
 
   const today = new Date().toISOString().split('T')[0];
   const nextYear = new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0];
@@ -900,7 +1023,7 @@ function closeDealingModal() {
 async function handleSubmitSpsd(e) {
   e.preventDefault();
   if (!selectedDealingPhotos.length) {
-    alert('Harap lampirkan minimal 1 foto bukti dealing.');
+    alert('Harap ambil minimal 1 foto bukti dealing menggunakan kamera.');
     return;
   }
 
@@ -918,6 +1041,11 @@ async function handleSubmitSpsd(e) {
       }))
     : [];
 
+  if (statusDealing === 'DEALING' && !cleanItems.length) {
+    alert('Harap pilih minimal 1 item Material Branding atau Kompensasi dari daftar.');
+    return;
+  }
+
   const payload = {
     outletId: outletId,
     statusDealing: statusDealing,
@@ -929,7 +1057,7 @@ async function handleSubmitSpsd(e) {
     blockingType: document.getElementById('dealBlockingType').value,
     contractStart: document.getElementById('dealStart').value,
     contractEnd: document.getElementById('dealEnd').value,
-    omzetTarget: document.getElementById('dealOmzet').value || '0',
+    omzetTarget: getRawRupiahNumber('dealOmzet'), // Angka murni tanpa Rp/titik (misal "1000000")
     noteDealing: document.getElementById('dealNote').value.trim(),
     items: cleanItems,
     photos: selectedDealingPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
@@ -937,7 +1065,7 @@ async function handleSubmitSpsd(e) {
     }))
   };
 
-  toggleGlobalSaveLock(true, 'Mengirim pengajuan SPSD & mengunggah foto...');
+  toggleGlobalSaveLock(true, 'Mengirim pengajuan SPSD & mengunggah foto kamera...');
   try {
     const res = await callGasApi('submitSPSD', {
       user: appState.sessionUser,
@@ -945,6 +1073,7 @@ async function handleSubmitSpsd(e) {
     });
 
     const docNo = res.docNo || res.data?.docNo || 'TERDAFTAR';
+    const outletNameText = document.getElementById('dealOutletNameLabel').textContent;
     e.target.reset();
     closeDealingModal();
 
@@ -952,11 +1081,10 @@ async function handleSubmitSpsd(e) {
     else if (typeof loadDashboardData === 'function') await loadDashboardData();
 
     toggleGlobalSaveLock(false);
-    // Buka kembali detail outlet sehingga kode Dealing baru langsung terlihat di dalam outlet
     openOutletDetailModal(outletId);
     showOutletSuccessModal({
       outletId: docNo,
-      namaOutlet: document.getElementById('dealOutletNameLabel').textContent,
+      namaOutlet: outletNameText,
       tipeOutlet: `${payload.brand} • ${payload.statusDealing}`,
       kabKota: payload.jenisProgram || 'NON DEALING',
       provinsi: `OUTLET ${outletId}`,
@@ -966,4 +1094,8 @@ async function handleSubmitSpsd(e) {
     toggleGlobalSaveLock(false);
     alert(err.message || 'Gagal mengajukan SPSD.');
   }
+}
+
+function openActionModal(trxId, status) {
+  alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
