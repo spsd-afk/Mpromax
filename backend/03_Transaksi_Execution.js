@@ -551,35 +551,6 @@ function getDashboardData(user) {
 }
 
 function submitVendorExecution(sessionUser, payload) {
-  // LOG_EXEC_WRITTEN_V31: Pastikan foto tersimpan & baris tercatat di Log_Execution_Confirm
-  try {
-    const _rawPhotos = (data && (data.photos || data.fotoFiles || data.images || data.fotoList)) || [];
-    let _savedUrls = [];
-    if (typeof saveActivityPhotos_ === 'function' && Array.isArray(_rawPhotos) && _rawPhotos.length > 0) {
-      const _outCode = String((data && (data.outletId || data.Outlet_ID)) || '').trim();
-      const _dNo = String((data && (data.docNo || data.DOCNO)) || '').trim();
-      _savedUrls = saveActivityPhotos_('EXECUTION', _outCode, _dNo, _rawPhotos) || [];
-    }
-    const _ss = SpreadsheetApp.getActiveSpreadsheet();
-    let _logSheet = _ss.getSheetByName('Log_Execution_Confirm');
-    if (!_logSheet) {
-      _logSheet = _ss.insertSheet('Log_Execution_Confirm');
-      _logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
-    }
-    const _dNoFinal = String((data && (data.docNo || data.DOCNO)) || '').trim();
-    const _outFinal = String((data && (data.outletId || data.Outlet_ID)) || '').trim();
-    const _venFinal = String((user && (user.id || user.userId || user.name)) || (data && data.vendorId) || '').trim();
-    _logSheet.appendRow([
-      _dNoFinal + '-L' + (_logSheet.getLastRow()),
-      _dNoFinal,
-      _outFinal,
-      _venFinal,
-      'EXECUTION',
-      'MENUNGGU KONFIRMASI',
-      _savedUrls.join(', '),
-      new Date()
-    ]);
-  } catch (_eLog) {}
   const docNo = String(payload.docNo || '').trim();
   if (!docNo) throw new Error('Nomor dokumen SPSD tidak valid.');
   const trxSheet = getSheet_(SHEETS.TRANSAKSI);
@@ -598,6 +569,28 @@ function submitVendorExecution(sessionUser, payload) {
   if (rowFound === -1) throw new Error('Dokumen tidak ditemukan: ' + docNo);
 
   const photoUrls = saveActivityPhotos_('EXECUTION', sessionUser.userId, payload.photos || []);
+  // Catat riwayat eksekusi & URL foto hasil saveActivityPhotos_ ke sheet Log_Execution_Confirm
+  try {
+    const _ss = SpreadsheetApp.getActiveSpreadsheet();
+    let _logSheet = _ss.getSheetByName('Log_Execution_Confirm');
+    if (!_logSheet) {
+      _logSheet = _ss.insertSheet('Log_Execution_Confirm');
+      _logSheet.appendRow(['Log_ID', 'DOCNO', 'Outlet_ID', 'Vendor_ID', 'Aktivitas', 'Status', 'Foto_Execution_URL', 'Timestamp']);
+    }
+    const _outCode = String((payload && (payload.outletId || payload.Outlet_ID)) || '').trim();
+    const _venId   = String((sessionUser && (sessionUser.userId || sessionUser.id || sessionUser.name)) || '').trim();
+    const _urlsStr = Array.isArray(photoUrls) ? photoUrls.join(', ') : String(photoUrls || '');
+    _logSheet.appendRow([
+      docNo + '-L' + _logSheet.getLastRow(),
+      docNo,
+      _outCode,
+      _venId,
+      'EXECUTION',
+      'MENUNGGU KONFIRMASI',
+      _urlsStr,
+      new Date()
+    ]);
+  } catch (_eLog) {}
 
   // Update qty terpasang & sisa di sheet Detail_Item sesuai input realisasi vendor
   const realisasi = Array.isArray(payload.realisasiItems) ? payload.realisasiItems : [];
@@ -740,4 +733,5 @@ function getVendorExecutionPhotos(user, data) {
   }
   return { success: true, photos: urls, docNo: targetDoc };
 }
+
 
