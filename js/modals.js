@@ -112,7 +112,7 @@ function closeOutletSuccessModal(switchToOutletTab = false) {
     modal.style.display = 'none';
   }
   if (switchToOutletTab && typeof switchTab === 'function') {
-    switchTab('outlets');
+    switchBottomTab('OUTLETS');
   }
 }
 
@@ -516,3 +516,4 @@ async function handleCreateOutlet(e) {
 function openActionModal(trxId, status) {
   alert(`Dokumen ${trxId} (Status: ${status || '-'}) siap diproses.`);
 }
+

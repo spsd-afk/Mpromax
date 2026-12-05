@@ -49,9 +49,9 @@
         await loadDashboardData(true);
       }
       const snapshot = JSON.stringify({
-        o: appState.outlets?.length || 0,
+        o: appState.outletList?.length || 0,
         t: appState.transactions?.length || 0,
-        last: appState.transactions?.[0] || appState.outlets?.[0] || null
+        last: appState.transactions?.[0] || appState.outletList?.[0] || null
       });
       if (snapshot !== lastDataHash) {
         lastDataHash = snapshot;
@@ -74,3 +74,4 @@
     });
   });
 })();
+

@@ -17,26 +17,56 @@
   if (tab === 'OUTLETS') renderOutletCards();
 }
 
-async function loadDashboardData() {
-  setLoading(true, 'Sinkronisasi data...');
+async function loadDashboardData(silent = false) {
+  const uid = appState.sessionUser?.userId || 'guest';
+  const cacheKey = `mpromax_dash_${uid}`;
+
+  // Tampilkan cache lokal secara instan (0ms) jika tersedia
+  if (!appState.outletList?.length && !appState.dashboardCache?.transaksi?.length) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      if (cached) {
+        appState.dashboardCache.transaksi = cached.transaksi || [];
+        appState.catalogs = cached.catalogs || {};
+        appState.outletList = cached.outlets || [];
+        updateStats();
+        renderTransaksiCards();
+        renderOutletCards();
+        silent = true;
+      }
+    } catch (_) {}
+  }
+
+  if (!silent) setLoading(true, 'Sinkronisasi data...');
   try {
     const res = await callGasApi('getDashboard', { user: appState.sessionUser });
     appState.dashboardCache.transaksi = Array.isArray(res.transaksi) ? res.transaksi : (Array.isArray(res.data) ? res.data : []);
     appState.catalogs = res.catalogs || {};
     appState.outletList = Array.isArray(res.outlets) ? res.outlets : [];
+
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({
+        transaksi: appState.dashboardCache.transaksi,
+        catalogs: appState.catalogs,
+        outlets: appState.outletList
+      }));
+    } catch (_) {}
+
     updateStats();
     renderTransaksiCards();
+    renderOutletCards();
   } catch (err) {
-    alert('Gagal memuat dashboard: ' + err.message);
+    if (!silent) alert('Gagal memuat dashboard: ' + err.message);
   } finally {
-    setLoading(false);
+    if (!silent) setLoading(false);
   }
 }
 
 function updateStats() {
-  const list = appState.dashboardCache.transaksi;
+  const list = appState.dashboardCache.transaksi || [];
+  const outlets = appState.outletList || [];
   document.getElementById('statTotal').textContent = list.length;
-  document.getElementById('statOutlet').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('OUTLET')).length;
+  document.getElementById('statOutlet').textContent = outlets.length;
   document.getElementById('statDealing').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('DEALING')).length;
   document.getElementById('statExecution').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('EXECUTION')).length;
   document.getElementById('statConfirmation').textContent = list.filter(x => (x.stage || '').toUpperCase().includes('CONFIRMATION')).length;
@@ -61,17 +91,74 @@ function getStageStepIndex(stageStr) {
   return 1;
 }
 
+function buildOutletItemCard(o) {
+  const id = o.Outlet_ID || o.outletId || '-';
+  const nama = o.Nama_Outlet || o.namaOutlet || 'Outlet Tanpa Nama';
+  const tipe = o.Tipe_Outlet || o.tipeOutlet || '-';
+  const kota = o.Kab_Kota || o.kabKota || '-';
+  const kec = o.Kecamatan || o.kecamatan || '';
+  const pic = o.PIC_Name || o.picName || '-';
+  const hp = o.Contact_Person || o.contactPerson || '-';
+
+  return `
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-mono">${id}</span>
+          <h4 class="font-bold text-sm text-slate-800 mt-1">${nama}</h4>
+          <p class="text-[11px] text-slate-500">${kec ? kec + ', ' : ''}${kota}</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">${tipe}</span>
+      </div>
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+        <div class="text-slate-500">
+          PIC: <strong class="text-slate-700">${pic}</strong> (${hp})
+        </div>
+        <button type="button" onclick="openDealingModalForOutlet('${id}')" class="px-3.5 py-1.5 bg-red-700 hover:bg-red-800 text-white font-semibold rounded-xl active:scale-95 transition">
+          + Buat Dealing
+        </button>
+      </div>
+    </div>`;
+}
+
 function renderTransaksiCards() {
   const container = document.getElementById('cardListContainer');
-  const q = document.getElementById('searchQuery').value.toLowerCase();
+  const q = (document.getElementById('searchQuery')?.value || '').trim().toLowerCase();
 
-  const filtered = appState.dashboardCache.transaksi.filter(item => {
+  // Jika filter 01. Outlet dipilih, tampilkan daftar Master_Outlet
+  if (appState.currentStageFilter === 'OUTLET') {
+    const matchedOutlets = (appState.outletList || []).filter(o => {
+      const text = `${o.Outlet_ID || ''} ${o.Nama_Outlet || ''} ${o.Kab_Kota || ''} ${o.Kecamatan || ''} ${o.PIC_Name || ''}`.toLowerCase();
+      return !q || text.includes(q);
+    });
+
+    if (!matchedOutlets.length) {
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
+          <div class="text-xs font-semibold text-slate-500">Belum ada outlet ditemukan</div>
+          <p class="text-[11px] text-slate-400 mt-1">Tekan tombol + Outlet untuk mendaftarkan toko baru.</p>
+        </div>`;
+      return;
+    }
+    container.innerHTML = matchedOutlets.map(buildOutletItemCard).join('');
+    return;
+  }
+
+  const filtered = (appState.dashboardCache.transaksi || []).filter(item => {
     const matchStage = appState.currentStageFilter === 'ALL' || (item.stage || '').toUpperCase().includes(appState.currentStageFilter);
-    const text = `${item.aktivitas_id || ''} ${item.nama_outlet || ''} ${item.kota || ''} ${item.vendor_nama || ''} ${item.program || ''}`.toLowerCase();
-    return matchStage && text.includes(q);
+    const text = `${item.aktivitas_id || ''} ${item.outlet_id || ''} ${item.nama_outlet || ''} ${item.kota || ''} ${item.vendor_nama || ''} ${item.program || ''}`.toLowerCase();
+    return matchStage && (!q || text.includes(q));
   });
 
-  if (!filtered.length) {
+  // Jika user mengetik pencarian di tab Semua, ikut sertakan outlet yang cocok agar langsung bisa dibuat Dealing
+  const matchedOutletsOnSearch = (appState.currentStageFilter === 'ALL' && q)
+    ? (appState.outletList || []).filter(o => {
+        const text = `${o.Outlet_ID || ''} ${o.Nama_Outlet || ''} ${o.Kab_Kota || ''} ${o.Kecamatan || ''} ${o.PIC_Name || ''}`.toLowerCase();
+        return text.includes(q);
+      })
+    : [];
+
+  if (!filtered.length && !matchedOutletsOnSearch.length) {
     container.innerHTML = `
       <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
         <div class="text-xs font-semibold text-slate-500">Belum ada dokumen ditemukan</div>
@@ -80,7 +167,8 @@ function renderTransaksiCards() {
     return;
   }
 
-  container.innerHTML = filtered.map(item => {
+  const outletHtml = matchedOutletsOnSearch.map(buildOutletItemCard).join('');
+  const trxHtml = filtered.map(item => {
     const step = getStageStepIndex(item.stage);
     return `
     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
@@ -108,28 +196,29 @@ function renderTransaksiCards() {
         <div class="text-slate-500 truncate max-w-[60%]">
           Program: <strong class="text-slate-700">${item.program || '-'}</strong>
         </div>
-        <button onclick="openStageModal('${item.aktivitas_id}')" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl active:scale-95 transition">
+        <button onclick="openActionModal('${item.aktivitas_id}', '${item.status || item.stage || ''}')" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl active:scale-95 transition">
           Proses
         </button>
       </div>
     </div>`;
   }).join('');
+
+  container.innerHTML = outletHtml + trxHtml;
 }
 
 function renderOutletCards() {
   const container = document.getElementById('outletListContainer');
-  if (!appState.outletList.length) {
-    container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data outlet terdaftar.</div>';
+  if (!container) return;
+  const outlets = appState.outletList || [];
+  if (!outlets.length) {
+    container.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data outlet terdaftar di wilayah Anda.</div>';
     return;
   }
-  container.innerHTML = appState.outletList.map(o => `
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm flex items-center justify-between">
-      <div>
-        <div class="font-bold text-xs text-slate-800">${o.nama_outlet || o.nama || '-'}</div>
-        <div class="text-[11px] text-slate-500 mt-0.5">${o.alamat || '-'} • ${o.kota || '-'}</div>
-      </div>
-      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Aktif</span>
-    </div>
-  `).join('');
+  container.innerHTML = outlets.map(buildOutletItemCard).join('');
 }
 
+function openDealingModalForOutlet(outletId) {
+  const outlet = (appState.outletList || []).find(o => (o.Outlet_ID || o.outletId) === outletId);
+  const nama = outlet ? (outlet.Nama_Outlet || outlet.namaOutlet) : outletId;
+  alert(`Outlet terpilih: ${nama} (${outletId}). Siap lanjut ke form 02. Dealing (SPSD).`);
+}
