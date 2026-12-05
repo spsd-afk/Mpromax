@@ -38,31 +38,46 @@
             </div>
           </div>
 
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-700">Koordinat GPS & Deteksi Alamat Otomatis</span>
+              <button type="button" onclick="captureOutletGps(true)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Deteksi Ulang GPS</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="outLat" type="text" required placeholder="Latitude" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-mono text-[11px]">
+              <input id="outLng" type="text" required placeholder="Longitude" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-mono text-[11px]">
+            </div>
+            <p id="gpsStatusText" class="text-[11px] text-slate-600">Mendeteksi lokasi GPS...</p>
+          </div>
+
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Provinsi *</label>
-              <input id="outProvinsi" type="text" required placeholder="JAWA BARAT" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
+              <input id="outProvinsi" type="text" required placeholder="Auto-deteksi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Kabupaten / Kota *</label>
-              <input id="outKabKota" type="text" required placeholder="KOTA BANDUNG" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
+              <input id="outKabKota" type="text" required placeholder="Auto-deteksi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Kecamatan *</label>
-              <input id="outKecamatan" type="text" required placeholder="COBLONG" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
+              <input id="outKecamatan" type="text" required placeholder="Auto-deteksi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Kelurahan / Desa *</label>
-              <input id="outKelurahan" type="text" required placeholder="DAGO" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
+              <input id="outKelurahan" type="text" required placeholder="Auto-deteksi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 uppercase focus:outline-none focus:border-rose-500">
             </div>
           </div>
 
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Alamat Lengkap *</label>
-            <textarea id="outAlamat" rows="2" required placeholder="Jl. Ir. H. Juanda No. 123..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"></textarea>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-bold text-slate-700">Alamat Lengkap *</label>
+              <span class="text-[10px] text-slate-400">Silakan sesuaikan nomor/patokan jika perlu</span>
+            </div>
+            <textarea id="outAlamat" rows="2" required placeholder="Auto-deteksi alamat jalan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -74,18 +89,6 @@
               <label class="block font-bold text-slate-700 mb-1">No. HP / WhatsApp PIC *</label>
               <input id="outContact" type="tel" required placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500">
             </div>
-          </div>
-
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700">Koordinat GPS Outlet</span>
-              <button type="button" onclick="captureOutletGps()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Ambil Lokasi Sekarang</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="outLat" type="text" required readonly placeholder="Latitude" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600">
-              <input id="outLng" type="text" required readonly placeholder="Longitude" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600">
-            </div>
-            <p id="gpsStatusText" class="text-[11px] text-slate-500">Menunggu lokasi...</p>
           </div>
 
           <div>
@@ -109,7 +112,7 @@ function openNewOutletModal() {
   const modal = ensureOutletModalDom();
   modal.classList.remove('hidden');
   modal.style.display = 'flex';
-  captureOutletGps();
+  captureOutletGps(false);
 }
 
 function closeOutletModal() {
@@ -119,7 +122,53 @@ function closeOutletModal() {
   modal.style.display = 'none';
 }
 
-function captureOutletGps() {
+function setFieldIfAllowed(id, val, forceOverwrite) {
+  const el = document.getElementById(id);
+  if (!el || !val) return;
+  if (forceOverwrite || !el.value.trim()) {
+    el.value = val;
+  }
+}
+
+async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMeters) {
+  const statusEl = document.getElementById('gpsStatusText');
+  if (statusEl) statusEl.textContent = `GPS terkunci (±${accuracyMeters}m). Mendeteksi alamat...`;
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=id`);
+    if (!res.ok) throw new Error('Nominatim unavailable');
+    const data = await res.json();
+    const addr = data.address || {};
+
+    const provinsi = (addr.state || addr.region || '').replace(/^Provinsi\s+/i, '').toUpperCase();
+    const kabKota = (addr.city || addr.county || addr.regency || addr.municipality || '').toUpperCase();
+    const kecamatan = (addr.suburb || addr.city_district || addr.district || '').toUpperCase();
+    const kelurahan = (addr.village || addr.neighbourhood || addr.hamlet || '').toUpperCase();
+    const jalan = [addr.road, addr.house_number, kelurahan, kecamatan, kabKota, addr.postcode].filter(Boolean).join(', ');
+    const alamatLengkap = jalan || data.display_name || '';
+
+    setFieldIfAllowed('outProvinsi', provinsi, forceOverwrite);
+    setFieldIfAllowed('outKabKota', kabKota, forceOverwrite);
+    setFieldIfAllowed('outKecamatan', kecamatan, forceOverwrite);
+    setFieldIfAllowed('outKelurahan', kelurahan, forceOverwrite);
+    setFieldIfAllowed('outAlamat', alamatLengkap, forceOverwrite);
+
+    if (statusEl) statusEl.textContent = `GPS & Alamat terdeteksi otomatis (±${accuracyMeters}m). Cek & sesuaikan jika perlu.`;
+  } catch (_) {
+    try {
+      const fb = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=id`);
+      const d = await fb.json();
+      setFieldIfAllowed('outProvinsi', (d.principalSubdivision || '').toUpperCase(), forceOverwrite);
+      setFieldIfAllowed('outKabKota', (d.city || d.locality || '').toUpperCase(), forceOverwrite);
+      setFieldIfAllowed('outKecamatan', (d.locality || '').toUpperCase(), forceOverwrite);
+      if (statusEl) statusEl.textContent = `GPS terkunci (±${accuracyMeters}m). Silakan lengkapi detail jalan & kelurahan.`;
+    } catch (__) {
+      if (statusEl) statusEl.textContent = `GPS terkunci (±${accuracyMeters}m), gagal deteksi alamat otomatis. Isi manual.`;
+    }
+  }
+}
+
+function captureOutletGps(forceOverwrite = false) {
   const latInp = document.getElementById('outLat');
   const lngInp = document.getElementById('outLng');
   const statusEl = document.getElementById('gpsStatusText');
@@ -130,17 +179,20 @@ function captureOutletGps() {
     return;
   }
 
-  if (statusEl) statusEl.textContent = 'Mengambil koordinat GPS...';
+  if (statusEl) statusEl.textContent = 'Mengambil koordinat GPS otomatis...';
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      latInp.value = pos.coords.latitude.toFixed(6);
-      lngInp.value = pos.coords.longitude.toFixed(6);
-      if (statusEl) statusEl.textContent = `Terkunci (akurasi ±${Math.round(pos.coords.accuracy)}m)`;
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const acc = Math.round(pos.coords.accuracy);
+      latInp.value = lat;
+      lngInp.value = lng;
+      autoDetectAddressFromCoords(lat, lng, forceOverwrite, acc);
     },
     () => {
-      if (statusEl) statusEl.textContent = 'Gagal membaca GPS. Pastikan izin lokasi aktif.';
+      if (statusEl) statusEl.textContent = 'Izin lokasi ditolak / GPS mati. Aktifkan GPS lalu klik Deteksi Ulang.';
     },
-    { enableHighAccuracy: true, timeout: 10000 }
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
   );
 }
 
