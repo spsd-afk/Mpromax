@@ -59,9 +59,7 @@ function showOutletSuccessModal(info) {
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
           </svg>
         </div>
-        <span class="inline-block px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">
-          Data Tersimpan
-        </span>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">Data Tersimpan</span>
         <h3 class="text-lg font-extrabold">Berhasil Disimpan!</h3>
       </div>
 
@@ -113,9 +111,6 @@ function closeOutletSuccessModal(switchToHome = false) {
   }
 }
 
-/* =========================================================
-   HELPER KATALOG DATABASE & CUSTOM SLICER PICKER MODERN
-   ========================================================= */
 function extractCatalogList(possibleKeys, categoryFilter = '') {
   const cats = appState.catalogs || {};
   let rawList = [];
@@ -277,10 +272,6 @@ function getRawRupiahNumber(elId) {
   const digits = (el.dataset.rawNumber || el.value || '').replace(/\D/g, '');
   return digits || '0';
 }
-
-/* =========================================================
-   01. MODAL REGISTRASI OUTLET BARU
-   ========================================================= */
 function ensureOutletModalDom() {
   let modal = document.getElementById('modalOutlet');
   if (!modal) {
@@ -412,9 +403,7 @@ function closeOutletModal() {
 function setFieldVal(id, val, forceOverwrite) {
   const el = document.getElementById(id);
   if (!el || !val) return;
-  if (forceOverwrite || !el.value.trim()) {
-    el.value = val;
-  }
+  if (forceOverwrite || !el.value.trim()) el.value = val;
 }
 
 async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMeters) {
@@ -432,7 +421,6 @@ async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMet
       const kec = (a.District || a.City || '').toUpperCase();
       const kel = (a.Neighborhood || a.District || '').toUpperCase();
       const alamat = a.LongLabel || a.Match_addr || [a.Address, kel, kec, kab, prov].filter(Boolean).join(', ');
-
       if (prov || kab || alamat) {
         setFieldVal('outProvinsi', prov, forceOverwrite);
         setFieldVal('outKabKota', kab, forceOverwrite);
@@ -454,7 +442,6 @@ async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMet
       const kec = (addr.suburb || addr.city_district || addr.district || '').toUpperCase();
       const kel = (addr.village || addr.neighbourhood || addr.hamlet || '').toUpperCase();
       const jalan = [addr.road, addr.house_number, kel, kec, kab, addr.postcode].filter(Boolean).join(', ') || data.display_name || '';
-
       setFieldVal('outProvinsi', prov, !detected && forceOverwrite);
       setFieldVal('outKabKota', kab, !detected && forceOverwrite);
       setFieldVal('outKecamatan', kec, false);
@@ -465,9 +452,7 @@ async function autoDetectAddressFromCoords(lat, lng, forceOverwrite, accuracyMet
   } catch (_) {}
 
   if (statusEl) {
-    statusEl.textContent = detected
-      ? `GPS & Wilayah terdeteksi (±${accuracyMeters}m).`
-      : `GPS terkunci (±${accuracyMeters}m).`;
+    statusEl.textContent = detected ? `GPS & Wilayah terdeteksi (±${accuracyMeters}m).` : `GPS terkunci (±${accuracyMeters}m).`;
   }
 }
 
@@ -518,13 +503,8 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
           let w = img.width;
           let h = img.height;
           if (w > maxDim || h > maxDim) {
-            if (w >= h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
           }
           canvas.width = w;
           canvas.height = h;
@@ -537,10 +517,7 @@ function compressImageUnder100KB(file, maxBytes = 100 * 1024) {
 
           if (byteSize <= maxBytes) break;
           if (quality > 0.45) quality -= 0.12;
-          else {
-            maxDim = Math.round(maxDim * 0.78);
-            quality = 0.65;
-          }
+          else { maxDim = Math.round(maxDim * 0.78); quality = 0.65; }
         }
 
         const base64Final = dataUrl.split(',')[1];
@@ -573,16 +550,10 @@ async function handleAddOutletPhotos(inputEl) {
   const files = Array.from(inputEl.files || []);
   inputEl.value = '';
   if (!files.length) return;
-
   const remaining = 10 - selectedOutletPhotos.length;
-  if (remaining <= 0) {
-    alert('Maksimal 10 foto.');
-    return;
-  }
+  if (remaining <= 0) return alert('Maksimal 10 foto.');
 
   const validFiles = files.slice(0, remaining).filter(validateRealTimeCameraFile);
-  if (!validFiles.length) return;
-
   for (const f of validFiles) {
     const compressed = await compressImageUnder100KB(f, 100 * 1024);
     selectedOutletPhotos.push(compressed);
@@ -611,10 +582,7 @@ function renderOutletPhotoPreviews() {
 
 async function handleCreateOutlet(e) {
   e.preventDefault();
-  if (selectedOutletPhotos.length === 0) {
-    alert('Harap ambil minimal 1 foto outlet.');
-    return;
-  }
+  if (selectedOutletPhotos.length === 0) return alert('Harap ambil minimal 1 foto outlet.');
 
   const payload = {
     namaOutlet: document.getElementById('outNama').value.trim().toUpperCase(),
@@ -628,20 +596,14 @@ async function handleCreateOutlet(e) {
     contactPerson: document.getElementById('outContact').value.trim(),
     latitude: document.getElementById('outLat').value.trim(),
     longitude: document.getElementById('outLng').value.trim(),
-    photos: selectedOutletPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
-      fileName, mimeType, base64, dataUrl
-    }))
+    photos: selectedOutletPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl }))
   };
 
   const photoCount = selectedOutletPhotos.length;
   toggleGlobalSaveLock(true, `Menyimpan ${payload.namaOutlet}...`);
 
   try {
-    const res = await callGasApi('createOutlet', {
-      user: appState.sessionUser,
-      ...payload
-    });
-
+    const res = await callGasApi('createOutlet', { user: appState.sessionUser, ...payload });
     const newId = res.outletId || res.data?.outletId || 'BARU';
     e.target.reset();
     selectedOutletPhotos = [];
@@ -665,9 +627,6 @@ async function handleCreateOutlet(e) {
   }
 }
 
-/* =========================================================
-   DETAIL OUTLET & DAFTAR KODE DEALING (SPSD) DI DALAMNYA
-   ========================================================= */
 function resolveVendorDisplayName(vendorId) {
   const vid = String(vendorId || '').trim();
   if (!vid) return 'Belum ditunjuk';
@@ -679,10 +638,7 @@ function resolveVendorDisplayName(vendorId) {
 function openOutletDetailModal(outletId) {
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
   const outlet = outlets.find(o => (o.Outlet_ID || o.outletId) === outletId);
-  if (!outlet) {
-    alert('Data outlet tidak ditemukan.');
-    return;
-  }
+  if (!outlet) return alert('Data outlet tidak ditemukan.');
 
   const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
   const deals = Array.isArray(outlet.deals) ? outlet.deals : [];
@@ -755,9 +711,7 @@ function openOutletDetailModal(outletId) {
           <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Daftar Kode Dealing (${deals.length})</h4>
           ${isVendor ? '' : `<button type="button" onclick="openDealingModalForOutlet('${outlet.Outlet_ID}')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold shadow-sm">+ Buat Dealing Baru</button>`}
         </div>
-        <div class="space-y-2.5">
-          ${dealsHtml}
-        </div>
+        <div class="space-y-2.5">${dealsHtml}</div>
       </div>
     </div>
   `;
@@ -765,15 +719,9 @@ function openOutletDetailModal(outletId) {
 
 function closeOutletDetailModal() {
   const modal = document.getElementById('modalOutletDetail');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.style.display = 'none';
-  }
+  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
 }
 
-/* =========================================================
-   02. FORM PENGAJUAN DEALING / SPSD (ASPS PILIH VENDOR + SLICER MODERN)
-   ========================================================= */
 function ensureDealingModalDom() {
   let modal = document.getElementById('modalDealing');
   if (!modal) {
@@ -806,7 +754,6 @@ function ensureDealingModalDom() {
             <p id="dealOutletAddrLabel" class="text-[11px] text-slate-500">-</p>
           </div>
 
-          <!-- Slicer Vendor Pelaksana (Dipilih langsung oleh ASPS) -->
           <div>
             <label class="block font-bold text-slate-700 mb-1">Vendor Pelaksana *</label>
             <button type="button" onclick="openVendorSlicer()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:border-blue-400 transition flex items-center justify-between text-left">
@@ -815,7 +762,6 @@ function ensureDealingModalDom() {
             </button>
           </div>
 
-          <!-- Slicer Brand & Jenis Program -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Brand *</label>
@@ -911,11 +857,7 @@ function ensureDealingModalDom() {
 
 function openVendorSlicer() {
   const vendors = (appState.catalogs && Array.isArray(appState.catalogs.vendors)) ? appState.catalogs.vendors : [];
-  const items = vendors.map(v => ({
-    label: v.Nama_Vendor,
-    value: v.Vendor_ID,
-    sub: `Kode Vendor: ${v.Vendor_ID}`
-  }));
+  const items = vendors.map(v => ({ label: v.Nama_Vendor, value: v.Vendor_ID, sub: `Kode Vendor: ${v.Vendor_ID}` }));
   openModernSlicerPicker({
     title: 'Pilih Vendor Pelaksana',
     subtitle: 'Daftar Vendor Aktif',
@@ -984,15 +926,7 @@ function openItemCatalogSlicer(idx) {
 }
 
 function addDealingItemRow() {
-  dealingItemRows.push({
-    kategori: 'Material Branding',
-    namaItem: '',
-    dimensiL: '',
-    dimensiW: '',
-    dimensiH: '',
-    satuan: 'PCS',
-    qty: 1
-  });
+  dealingItemRows.push({ kategori: 'Material Branding', namaItem: '', dimensiL: '', dimensiW: '', dimensiH: '', satuan: 'PCS', qty: 1 });
   renderDealingItemRows();
 }
 
@@ -1031,14 +965,12 @@ function renderDealingItemRows() {
         </div>
         <button type="button" onclick="removeDealingItemRow(${idx})" class="text-rose-600 font-bold text-xs px-1.5">Hapus</button>
       </div>
-
       <button type="button" onclick="openItemCatalogSlicer(${idx})" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-blue-400 flex items-center justify-between text-left">
         <span class="text-[11px] ${it.namaItem ? 'font-bold text-slate-800' : 'font-semibold text-slate-400'}">
           ${it.namaItem || (isMat ? 'Pilih Item Material Branding...' : 'Pilih Item Kompensasi...')}
         </span>
         <span class="text-slate-400 text-[10px]">▼</span>
       </button>
-
       <div class="grid grid-cols-5 gap-1.5">
         <input type="text" value="${it.dimensiL}" oninput="updateDealingItemField(${idx}, 'dimensiL', this.value)" placeholder="P (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
         <input type="text" value="${it.dimensiW}" oninput="updateDealingItemField(${idx}, 'dimensiW', this.value)" placeholder="L (cm)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-[10px]">
@@ -1089,13 +1021,11 @@ function openDealingModalForOutlet(outletId) {
   if (!outlet) return alert('Data outlet tidak ditemukan.');
 
   const modal = ensureDealingModalDom();
-
   document.getElementById('dealOutletId').value = outletId;
   document.getElementById('dealOutletIdBadge').textContent = outletId;
   document.getElementById('dealOutletNameLabel').textContent = outlet.Nama_Outlet || outlet.namaOutlet || '-';
   document.getElementById('dealOutletAddrLabel').textContent = `${outlet.Kecamatan || ''}, ${outlet.Kab_Kota || ''}`;
 
-  // Reset pilihan slicer
   document.getElementById('dealVendor').value = '';
   document.getElementById('dealBrand').value = '';
   document.getElementById('dealProgram').value = '';
@@ -1107,10 +1037,7 @@ function openDealingModalForOutlet(outletId) {
   if (pDisp) { pDisp.textContent = 'Pilih Program...'; pDisp.className = 'font-semibold text-slate-400'; }
 
   const omzetInp = document.getElementById('dealOmzet');
-  if (omzetInp) {
-    omzetInp.value = '';
-    omzetInp.dataset.rawNumber = '';
-  }
+  if (omzetInp) { omzetInp.value = ''; omzetInp.dataset.rawNumber = ''; }
 
   const today = new Date().toISOString().split('T')[0];
   const nextYear = new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0];
@@ -1128,15 +1055,11 @@ function openDealingModalForOutlet(outletId) {
 
 function closeDealingModal() {
   const modal = document.getElementById('modalDealing');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.style.display = 'none';
-  }
+  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
 }
 
 async function handleSubmitSpsd(e) {
   e.preventDefault();
-
   const outletId = document.getElementById('dealOutletId').value;
   const vendorId = document.getElementById('dealVendor').value.trim();
   const brand = document.getElementById('dealBrand').value.trim().toUpperCase();
@@ -1156,12 +1079,8 @@ async function handleSubmitSpsd(e) {
     qty: Number(it.qty) || 1
   }));
 
-  if (!cleanItems.length) {
-    return alert('Harap pilih minimal 1 item Material Branding atau Kompensasi.');
-  }
-  if (!selectedDealingPhotos.length) {
-    return alert('Harap ambil minimal 1 foto bukti dealing.');
-  }
+  if (!cleanItems.length) return alert('Harap pilih minimal 1 item Material Branding atau Kompensasi.');
+  if (!selectedDealingPhotos.length) return alert('Harap ambil minimal 1 foto bukti dealing.');
 
   const payload = {
     outletId: outletId,
@@ -1178,9 +1097,7 @@ async function handleSubmitSpsd(e) {
     omzetTarget: getRawRupiahNumber('dealOmzet'),
     noteDealing: document.getElementById('dealNote').value.trim(),
     items: cleanItems,
-    photos: selectedDealingPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({
-      fileName, mimeType, base64, dataUrl
-    }))
+    photos: selectedDealingPhotos.map(({ fileName, mimeType, base64, dataUrl }) => ({ fileName, mimeType, base64, dataUrl }))
   };
 
   const photoCount = selectedDealingPhotos.length;
@@ -1188,11 +1105,7 @@ async function handleSubmitSpsd(e) {
 
   toggleGlobalSaveLock(true, 'Mengirim pengajuan SPSD & mengunggah foto...');
   try {
-    const res = await callGasApi('submitSPSD', {
-      user: appState.sessionUser,
-      ...payload
-    });
-
+    const res = await callGasApi('submitSPSD', { user: appState.sessionUser, ...payload });
     const docNo = res.docNo || res.data?.docNo || 'TERDAFTAR';
     e.target.reset();
     closeDealingModal();
@@ -1215,21 +1128,14 @@ async function handleSubmitSpsd(e) {
   }
 }
 
-/* =========================================================
-   MAPPING NOMOR AP (ACTION PROPOSAL) KHUSUS ADMIN AREA
-   ========================================================= */
 function openActionModal(docNo, status) {
   const allTrx = appState.dashboardCache?.transaksi || [];
   const trx = allTrx.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
-  if (!trx) {
-    alert(`Dokumen ${docNo} tidak ditemukan. Silakan muat ulang.`);
-    return;
-  }
+  if (!trx) return alert(`Dokumen ${docNo} tidak ditemukan. Silakan muat ulang.`);
 
   const isVendor = (appState.sessionUser?.userType || '').toUpperCase() === 'VENDOR';
   const st = String(trx.Status_Alur || status || '').toUpperCase();
 
-  // Admin Area hanya menginput Nomor AP (Vendor sudah dipilih oleh ASPS)
   if (!isVendor && (st.includes('MAPPING') || st.includes('VERIFIKASI'))) {
     let modal = document.getElementById('modalMappingAp');
     if (!modal) {
@@ -1238,7 +1144,6 @@ function openActionModal(docNo, status) {
       document.body.appendChild(modal);
     }
     modal.className = 'fixed inset-0 z-[65] bg-slate-900/65 backdrop-blur-xs items-end sm:items-center justify-center p-0 sm:p-4 flex';
-
     const vendorLabel = resolveVendorDisplayName(trx.Vendor_ID);
 
     modal.innerHTML = `
@@ -1259,7 +1164,7 @@ function openActionModal(docNo, status) {
           <div class="font-extrabold text-slate-800 text-sm">${trx.outletInfo?.Nama_Outlet || trx.Outlet_ID}</div>
           <div class="text-slate-500">${trx.Brand} • ${trx.Jenis_Program}</div>
           <div class="pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-600">
-            Vendor Pelaksana (Pilihan ASPS): <strong class="text-slate-900">${vendorLabel}</strong>
+            Vendor Pelaksana: <strong class="text-slate-900">${vendorLabel}</strong>
           </div>
         </div>
 
@@ -1314,10 +1219,7 @@ async function handleSaveMappingAp(e, docNo, existingVendorId) {
 
   toggleGlobalSaveLock(true, `Menyimpan Mapping AP ${payload.noActionProposal}...`);
   try {
-    await callGasApi('verifySPSDByAdmin', {
-      user: appState.sessionUser,
-      ...payload
-    });
+    await callGasApi('verifySPSDByAdmin', { user: appState.sessionUser, ...payload });
     document.getElementById('modalMappingAp').style.display = 'none';
     if (window.triggerRealtimeSync) await window.triggerRealtimeSync(true);
     else if (typeof loadDashboardData === 'function') await loadDashboardData();
