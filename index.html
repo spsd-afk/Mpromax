@@ -26,7 +26,7 @@
       </div>
     </div>
 
-    <!-- ==================== LOGIN SCREEN ==================== -->
+    <!-- ==================== UNIFIED SINGLE LOGIN SCREEN ==================== -->
     <div id="loginScreen" class="flex-1 flex flex-col bg-white">
       <div class="bg-gradient-to-br from-red-700 via-red-800 to-red-950 pt-14 pb-16 px-6 rounded-b-[36px] text-white shadow-lg">
         <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center mb-4 border border-white/20">
@@ -37,20 +37,20 @@
         <p class="text-xs text-red-100 mt-1">Mayora Promo & Agreement Execution</p>
       </div>
 
-      <form onsubmit="handleLogin(event)" class="px-6 -mt-7 flex-1 flex flex-col justify-between pb-8">
-        <div class="bg-white rounded-3xl shadow-lg border border-slate-100 p-5 space-y-4">
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button type="button" id="tabInternal" onclick="setLoginType('INTERNAL')" class="py-2.5 text-xs font-bold rounded-lg bg-white shadow-sm text-red-700 transition">Tim Internal</button>
-            <button type="button" id="tabVendor" onclick="setLoginType('VENDOR')" class="py-2.5 text-xs font-bold rounded-lg text-slate-500 transition">Vendor</button>
+      <form onsubmit="handleLogin(event)" class="px-6 -mt-8 flex-1 flex flex-col justify-between pb-8">
+        <div class="bg-white rounded-3xl shadow-lg border border-slate-100 p-6 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Masuk ke Akun</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Gunakan User ID Internal atau ID Vendor Anda</p>
           </div>
 
           <div>
-            <label id="lblUserId" class="block text-xs font-semibold text-slate-600 mb-1.5">User ID Internal</label>
-            <input type="text" id="inpUserId" required placeholder="Contoh: HO001 atau MG118933" class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-600">
+            <label for="inpUserId" class="block text-xs font-semibold text-slate-600 mb-1.5">User ID / ID Vendor</label>
+            <input type="text" id="inpUserId" required placeholder="Contoh: HO001, MG118933, atau 73" class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-600">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1.5">PIN Keamanan</label>
+            <label for="inpPin" class="block text-xs font-semibold text-slate-600 mb-1.5">PIN Keamanan</label>
             <input type="password" id="inpPin" inputmode="numeric" required placeholder="••••••" class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-600">
           </div>
 
@@ -256,10 +256,10 @@
 
     <!-- ==================== MOBILE BOTTOM-SHEET MODAL ==================== -->
     <div id="actionModal" class="fixed inset-0 bg-slate-900/60 hidden items-end justify-center z-40">
-      <div class="bg-white w-full max-w-[430px] rounded-t-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col animate-slide-up">
+      <div class="bg-white w-full max-w-[430px] rounded-t-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
         <div class="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
           <h3 id="modalTitle" class="font-bold text-sm">Proses Dokumen</h3>
-          <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white text-base leading-none">&times;</button>
+          <button onclick="closeModal()" class="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white text-base leading-none">×</button>
         </div>
         <div id="modalBody" class="p-5 overflow-y-auto space-y-3.5 text-xs"></div>
       </div>
@@ -270,7 +270,6 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxMwcRxLvIQFr8h7i_oNjaJFGJZGMT1LOdRcgHjp5nixLlCMmVxLNBCbsrBO-Yai9EK/exec';
 
-    let currentLoginType = 'INTERNAL';
     let currentStageFilter = 'ALL';
     let sessionUser = null;
     let catalogs = {};
@@ -282,18 +281,6 @@
       const el = document.getElementById('loadingOverlay');
       el.classList.toggle('hidden', !show);
       el.classList.toggle('flex', show);
-    }
-
-    function setLoginType(type) {
-      currentLoginType = type;
-      document.getElementById('tabInternal').className = type === 'INTERNAL'
-        ? 'py-2.5 text-xs font-bold rounded-lg bg-white shadow-sm text-red-700 transition'
-        : 'py-2.5 text-xs font-bold rounded-lg text-slate-500 transition';
-      document.getElementById('tabVendor').className = type === 'VENDOR'
-        ? 'py-2.5 text-xs font-bold rounded-lg bg-white shadow-sm text-red-700 transition'
-        : 'py-2.5 text-xs font-bold rounded-lg text-slate-500 transition';
-      document.getElementById('lblUserId').textContent = type === 'INTERNAL' ? 'User ID Internal' : 'Vendor ID';
-      document.getElementById('inpUserId').placeholder = type === 'INTERNAL' ? 'Contoh: HO001 atau MG118933' : 'Contoh: 73 atau VND01';
     }
 
     async function callGasApi(action, payload = {}) {
@@ -319,16 +306,18 @@
 
       setLoading(true, 'Memverifikasi akun...');
       try {
-        const res = await callGasApi('login', {
-          loginType: currentLoginType,
-          userId: userId,
-          pin: pin
-        });
+        let res;
+        try {
+          res = await callGasApi('login', { loginType: 'INTERNAL', userId, pin });
+          if (!res || (!res.userId && !res.user && !res.data)) throw new Error('Coba vendor');
+        } catch (_) {
+          res = await callGasApi('login', { loginType: 'VENDOR', userId, pin });
+        }
         sessionUser = res.user || res.data || { ...res, id: res.userId || userId };
         localStorage.setItem('mpromax_user', JSON.stringify(sessionUser));
         enterApp();
       } catch (err) {
-        errBox.textContent = err.message;
+        errBox.textContent = err.message || 'User ID / Vendor ID atau PIN tidak sesuai.';
         errBox.classList.remove('hidden');
       } finally {
         setLoading(false);
@@ -341,13 +330,12 @@
 
       const displayName = sessionUser.nama || sessionUser.userId || sessionUser.id;
       const displayId = sessionUser.userId || sessionUser.id || '-';
-      const role = sessionUser.role || currentLoginType;
+      const role = sessionUser.role || sessionUser.userType || 'USER';
 
       document.getElementById('lblUserName').textContent = displayName;
       document.getElementById('badgeRole').textContent = role;
       document.getElementById('lblUserScope').textContent = `ID: ${displayId}`;
 
-      // Populate Account Tab
       document.getElementById('accAvatar').textContent = (displayName[0] || 'U').toUpperCase();
       document.getElementById('accName').textContent = displayName;
       document.getElementById('accId').textContent = `ID: ${displayId}`;
