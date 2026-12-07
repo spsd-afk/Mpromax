@@ -1,5 +1,4 @@
 ﻿(function () {
-  // Hapus 300ms tap delay di perangkat mobile & aktifkan feedback klik instan
   const style = document.createElement('style');
   style.textContent = `
     button, a, [onclick] { touch-action: manipulation; cursor: pointer; }
@@ -11,6 +10,10 @@
   let currentDataVersion = '';
   let syncTimer = null;
   let isSyncing = false;
+
+  function getState_() {
+    return (typeof appState !== 'undefined' && appState) ? appState : window.appState;
+  }
 
   function showSyncBadge(text, active) {
     let badge = document.getElementById('realtimeSyncBadge');
@@ -25,16 +28,16 @@
   }
 
   function getActiveUserId(params) {
+    const st = getState_();
     return (
       params?.user?.userId ||
       params?.user?.id ||
-      window.appState?.sessionUser?.userId ||
-      window.appState?.sessionUser?.id ||
+      st?.sessionUser?.userId ||
+      st?.sessionUser?.id ||
       ''
     );
   }
 
-  // Intercept callGasApi untuk sinkronisasi versi otomatis & perbaikan key cache
   const origCallGasApi = window.callGasApi;
   if (typeof origCallGasApi === 'function') {
     window.callGasApi = async function (action, params = {}) {
@@ -58,7 +61,8 @@
   }
 
   window.triggerRealtimeSync = async function (force = false) {
-    if (isSyncing || !window.appState?.sessionUser) return;
+    const st = getState_();
+    if (isSyncing || !st?.sessionUser?.sessionToken) return;
     if (!navigator.onLine) {
       showSyncBadge('Offline', false);
       return;
@@ -67,7 +71,6 @@
 
     isSyncing = true;
     try {
-      // Tahap 1: Cek versi data dulu (super cepat, tidak membaca Google Sheets)
       const check = await origCallGasApi('checkVersion', {
         lastVersion: currentDataVersion
       });
@@ -75,19 +78,11 @@
       const serverVersion = String(check?.version || '');
       const hasChanged = !currentDataVersion || check?.changed === true || serverVersion !== currentDataVersion;
 
-      // Jika tidak ada perubahan data di server, langsung selesai tanpa reload dashboard
-      if (!hasChanged && !force) {
+      if (!hasChanged) {
         showSyncBadge('Live', false);
         return;
       }
 
-      // Jika dipaksa (misal balik ke tab) tapi versi tetap sama, tetap skip fetch berat
-      if (!hasChanged && force && currentDataVersion) {
-        showSyncBadge('Live', false);
-        return;
-      }
-
-      // Tahap 2: Versi berubah -> baru tarik data terbaru
       showSyncBadge('Syncing...', true);
       if (typeof loadDashboardData === 'function') {
         await loadDashboardData(true);
