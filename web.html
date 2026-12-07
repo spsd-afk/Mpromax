@@ -1,0 +1,411 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MPROMAX Web Admin — Portal Assign SPK & Mapping AP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center">
+    <div class="bg-white rounded-2xl px-6 py-5 shadow-xl flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-red-700 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loadingText" class="text-xs font-bold text-slate-700">Memproses data...</span>
+    </div>
+  </div>
+
+  <!-- LOGIN SCREEN WEB ADMIN -->
+  <div id="webLoginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-red-950 to-slate-900">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 space-y-6">
+      <div>
+        <span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 text-[10px] font-extrabold tracking-wider uppercase">MPROMAX WEB PORTAL</span>
+        <h1 class="text-2xl font-extrabold text-slate-900 mt-2">Admin Assign & Mapping AP</h1>
+        <p class="text-xs text-slate-500 mt-1">Khusus akun <strong>Admin R</strong> (Region), <strong>Admin G</strong> (Group), dan <strong>Admin N</strong> (Nasional).</p>
+      </div>
+
+      <form onsubmit="handleWebAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">User ID Admin</label>
+          <input id="webUserId" type="text" required placeholder="Masukkan User ID Admin R / G / N" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-red-700">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">PIN / Password</label>
+          <input id="webPin" type="password" required placeholder="••••••" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-red-700">
+        </div>
+        <div id="webLoginError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm shadow-lg transition">Masuk ke Portal Web Admin</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN WEB WORKSPACE -->
+  <div id="webAppScreen" class="hidden min-h-screen flex flex-col">
+    <header class="bg-slate-900 text-white px-6 py-4 shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-red-700 flex items-center justify-center font-extrabold text-lg">M</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-extrabold text-base tracking-tight">MPROMAX — Web Admin Assign</h1>
+              <span id="webBadgeRole" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">ADMIN</span>
+            </div>
+            <p id="webUserScope" class="text-xs text-slate-300">Scope Wilayah: -</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="loadWebDashboard()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">↻ Refresh Data</button>
+          <button onclick="handleWebLogout()" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-xs font-bold">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto p-6 space-y-6 flex-1">
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">Total Dokumen SPSD</div>
+          <div id="kpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-amber-50 rounded-2xl p-4 border border-amber-200 shadow-xs">
+          <div class="text-xs font-bold text-amber-800">Menunggu Assign / Mapping AP</div>
+          <div id="kpiPendingAssign" class="text-2xl font-extrabold text-amber-900 mt-1">0</div>
+        </div>
+        <div class="bg-blue-50 rounded-2xl p-4 border border-blue-200 shadow-xs">
+          <div class="text-xs font-bold text-blue-800">Siap / Sedang Eksekusi</div>
+          <div id="kpiExec" class="text-2xl font-extrabold text-blue-900 mt-1">0</div>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200 shadow-xs">
+          <div class="text-xs font-bold text-emerald-800">Selesai (COMPLETED)</div>
+          <div id="kpiCompleted" class="text-2xl font-extrabold text-emerald-900 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- FILTER BAR -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="setWebFilter('PENDING')" id="tabPending" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-700 text-white">Perlu Assign (Pending AP)</button>
+          <button onclick="setWebFilter('ASSIGNED')" id="tabAssigned" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Sudah Di-Assign</button>
+          <button onclick="setWebFilter('ALL')" id="tabAll" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">Semua Dokumen</button>
+        </div>
+        <input id="webSearchInput" oninput="renderWebTable()" type="text" placeholder="Cari DOCNO, Outlet, Kota, Region, Vendor, atau No. AP..." class="w-full sm:w-80 px-4 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-red-700">
+      </div>
+
+      <!-- DATA TABLE -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                <th class="py-3.5 px-4">DOCNO / Tanggal</th>
+                <th class="py-3.5 px-4">Outlet & Wilayah</th>
+                <th class="py-3.5 px-4">Brand & Program</th>
+                <th class="py-3.5 px-4">Vendor Pelaksana</th>
+                <th class="py-3.5 px-4">No. Action Proposal (AP)</th>
+                <th class="py-3.5 px-4">Status Alur</th>
+                <th class="py-3.5 px-4 text-right">Aksi Assign</th>
+              </tr>
+            </thead>
+            <tbody id="webTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL ASSIGN VENDOR & MAPPING AP -->
+  <div id="modalWebAssign" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xl rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-start justify-between pb-3 border-b border-slate-200">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-red-700">FORM ASSIGN VENDOR & MAPPING AP</span>
+          <h3 id="assignDocTitle" class="text-lg font-extrabold text-slate-900 mt-0.5">-</h3>
+        </div>
+        <button onclick="closeAssignModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div id="assignOutletSummary" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1"></div>
+
+      <form onsubmit="submitWebAssign(event)" class="space-y-3.5">
+        <input type="hidden" id="assignDocNo">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nomor Action Proposal (AP) *</label>
+            <input id="assignNoAp" type="text" required placeholder="Contoh: AP-2026-00123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold uppercase focus:outline-none focus:border-red-700">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Pilih Vendor Pelaksana *</label>
+            <select id="assignVendorId" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold focus:outline-none focus:border-red-700"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">AP Start</label>
+            <input id="assignApStart" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">AP Finish</label>
+            <input id="assignApFinish" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Value AP (Rp)</label>
+            <input id="assignValueAp" type="number" min="0" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Catatan Admin (Opsional)</label>
+          <textarea id="assignNote" rows="2" placeholder="Instruksi khusus untuk vendor atau tim lapangan..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeAssignModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold">Batal</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold shadow-md">Simpan Assign & Terbitkan SPK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/config.js?v=64"></script>
+  <script src="js/api.js?v=64"></script>
+  <script>
+    let webFilter = 'PENDING';
+    let webTrxList = [];
+    let webVendors = [];
+
+    const ALLOWED_WEB_ROLES = ['ADMIN R', 'ADMIN_R', 'ADMIN RFPM', 'ADMIN', 'ADMIN G', 'ADMIN_G', 'ADMIN GROUP', 'ADMIN N', 'ADMIN_N', 'ADMIN NASIONAL', 'HO', 'MASTER_HO'];
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+    }
+
+    function isAllowedAdmin(u) {
+      const r = String(u?.role || u?.Role_Internal || '').trim().toUpperCase();
+      return ALLOWED_WEB_ROLES.includes(r);
+    }
+
+    async function handleWebAdminLogin(e) {
+      e.preventDefault();
+      const userId = document.getElementById('webUserId').value.trim();
+      const pin = document.getElementById('webPin').value.trim();
+      const errEl = document.getElementById('webLoginError');
+      errEl.classList.add('hidden');
+
+      setLoading(true, 'Memverifikasi akun Admin Web...');
+      try {
+        const res = await callGasApi('login', { loginType: 'INTERNAL', userId, pin });
+        const userObj = res.user || res.data || { ...res, id: res.userId || userId };
+        if (res.sessionToken) userObj.sessionToken = res.sessionToken;
+
+        if (!isAllowedAdmin(userObj)) {
+          throw new Error('Akun Anda bukan Admin R, Admin G, atau Admin N. Gunakan aplikasi Mobile untuk akun lapangan.');
+        }
+
+        appState.sessionUser = userObj;
+        localStorage.setItem('mpromax_user', JSON.stringify(userObj));
+        enterWebWorkspace();
+      } catch (err) {
+        errEl.textContent = err.message || 'Login gagal.';
+        errEl.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function enterWebWorkspace() {
+      const u = appState.sessionUser;
+      document.getElementById('webLoginScreen').classList.add('hidden');
+      document.getElementById('webAppScreen').classList.remove('hidden');
+
+      const role = String(u.role || 'ADMIN').toUpperCase();
+      document.getElementById('webBadgeRole').textContent = role;
+      let scopeLabel = 'Nasional (Semua Region & Group)';
+      if (role.includes('R') && u.rfpmId && u.rfpmId !== 'ALL') scopeLabel = 'Region (RFPM_ID: ' + u.rfpmId + ')';
+      else if (role.includes('G') && u.grfpmId && u.grfpmId !== 'ALL') scopeLabel = 'Group (GRFPM_ID: ' + u.grfpmId + ')';
+
+      document.getElementById('webUserScope').textContent = `${u.nama || u.userId} • Scope: ${scopeLabel}`;
+      loadWebDashboard();
+    }
+
+    function handleWebLogout() {
+      localStorage.removeItem('mpromax_user');
+      appState.sessionUser = null;
+      document.getElementById('webAppScreen').classList.add('hidden');
+      document.getElementById('webLoginScreen').classList.remove('hidden');
+    }
+
+    async function loadWebDashboard() {
+      setLoading(true, 'Memuat data SPSD wilayah...');
+      try {
+        const res = await callGasApi('getDashboard', { user: appState.sessionUser });
+        webTrxList = Array.isArray(res.transaksi) ? res.transaksi : [];
+        webVendors = Array.isArray(res.catalogs?.vendors) ? res.catalogs.vendors : [];
+        updateWebKpi();
+        renderWebTable();
+      } catch (err) {
+        alert('Gagal memuat data: ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function updateWebKpi() {
+      const active = webTrxList.filter(t => String(t.Status_Alur || '').toUpperCase() !== 'CANCELLED');
+      const pending = active.filter(t => !String(t.No_Action_Proposal || '').trim() || String(t.Status_Alur || '').toUpperCase().includes('MENUNGGU MAPPING'));
+      const completed = active.filter(t => String(t.Status_Alur || '').toUpperCase() === 'COMPLETED');
+      const exec = active.length - pending.length - completed.length;
+
+      document.getElementById('kpiTotal').textContent = active.length;
+      document.getElementById('kpiPendingAssign').textContent = pending.length;
+      document.getElementById('kpiExec').textContent = Math.max(0, exec);
+      document.getElementById('kpiCompleted').textContent = completed.length;
+    }
+
+    function setWebFilter(mode) {
+      webFilter = mode;
+      ['Pending', 'Assigned', 'All'].forEach(k => {
+        const btn = document.getElementById('tab' + k);
+        const active = k.toUpperCase() === mode;
+        btn.className = active
+          ? 'px-4 py-2 rounded-xl text-xs font-bold bg-red-700 text-white'
+          : 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      renderWebTable();
+    }
+
+    function renderWebTable() {
+      const tbody = document.getElementById('webTableBody');
+      const q = (document.getElementById('webSearchInput').value || '').trim().toLowerCase();
+
+      const filtered = webTrxList.filter(t => {
+        const st = String(t.Status_Alur || '').toUpperCase();
+        const hasAp = Boolean(String(t.No_Action_Proposal || '').trim());
+        if (webFilter === 'PENDING' && hasAp && !st.includes('MENUNGGU MAPPING')) return false;
+        if (webFilter === 'ASSIGNED' && (!hasAp || st.includes('MENUNGGU MAPPING'))) return false;
+
+        const hay = `${t.DOCNO} ${t.Outlet_ID} ${t.Nama_Outlet} ${t.Kab_Kota} ${t.RFPM_ID} ${t.GRFPM_ID} ${t.Vendor_ID} ${t.No_Action_Proposal} ${t.Brand}`.toLowerCase();
+        return !q || hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-semibold">Tidak ada dokumen SPSD pada filter ini.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const doc = esc(t.DOCNO);
+        const st = esc(t.Status_Alur || 'MENUNGGU MAPPING AP');
+        const isPending = !String(t.No_Action_Proposal || '').trim();
+        const vendorObj = webVendors.find(v => String(v.Vendor_ID || '').trim() === String(t.Vendor_ID || '').trim());
+        const vendorLabel = vendorObj ? `${esc(vendorObj.Nama_Vendor || vendorObj.Vendor_Name)} (${esc(t.Vendor_ID)})` : esc(t.Vendor_ID || '-');
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3.5 px-4">
+              <div class="font-mono font-extrabold text-red-700">${doc}</div>
+              <div class="text-[11px] text-slate-400">${esc(t.Tanggal_Dealing || t.Created_At || '-')}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-900">${esc(t.Nama_Outlet || t.Outlet_ID)}</div>
+              <div class="text-[11px] text-slate-500">${esc(t.Outlet_ID)} • ${esc(t.Kab_Kota || '-')} (R: ${esc(t.RFPM_ID || '-')} / G: ${esc(t.GRFPM_ID || '-')})</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-800">${esc(t.Brand || '-')}</div>
+              <div class="text-[11px] text-slate-500">${esc(t.Jenis_Program || '-')}</div>
+            </td>
+            <td class="py-3.5 px-4 font-semibold text-slate-700">${vendorLabel}</td>
+            <td class="py-3.5 px-4 font-mono font-bold text-indigo-700">${esc(t.No_Action_Proposal || '-')}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${st}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              <button onclick="openAssignModal('${doc}')" class="px-3.5 py-1.5 rounded-xl ${isPending ? 'bg-red-700 hover:bg-red-800 text-white' : 'bg-slate-800 hover:bg-slate-900 text-white'} text-[11px] font-bold shadow-xs">
+                ${isPending ? 'Assign & Input AP' : 'Edit Assign'}
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function openAssignModal(docNo) {
+      const trx = webTrxList.find(t => String(t.DOCNO || '').trim() === String(docNo || '').trim());
+      if (!trx) return;
+
+      document.getElementById('assignDocNo').value = trx.DOCNO;
+      document.getElementById('assignDocTitle').textContent = `${trx.DOCNO} — ${trx.Brand || ''}`;
+      document.getElementById('assignOutletSummary').innerHTML = `
+        <div class="font-bold text-slate-900">${esc(trx.Nama_Outlet || trx.Outlet_ID)} (${esc(trx.Outlet_ID)})</div>
+        <div class="text-slate-600">${esc(trx.Alamat_Lengkap || trx.Kab_Kota || '-')}</div>
+        <div class="text-[11px] text-slate-500 pt-1">Region: <strong>${esc(trx.RFPM_ID || '-')}</strong> • Group: <strong>${esc(trx.GRFPM_ID || '-')}</strong> • ASPS: <strong>${esc(trx.ASPS_ID || '-')}</strong></div>
+      `;
+
+      const sel = document.getElementById('assignVendorId');
+      sel.innerHTML = `<option value="">-- Pilih Vendor --</option>` + webVendors.map(v => {
+        const vid = String(v.Vendor_ID || '').trim();
+        const vname = v.Nama_Vendor || v.Vendor_Name || vid;
+        return `<option value="${esc(vid)}" ${vid === String(trx.Vendor_ID || '').trim() ? 'selected' : ''}>${esc(vname)} (${esc(vid)})</option>`;
+      }).join('');
+
+      document.getElementById('assignNoAp').value = trx.No_Action_Proposal || '';
+      document.getElementById('assignApStart').value = trx.AP_Start || '';
+      document.getElementById('assignApFinish').value = trx.AP_Finish || '';
+      document.getElementById('assignValueAp').value = trx.Value_AP || '';
+      document.getElementById('assignNote').value = trx.Catatan_Admin || '';
+
+      const modal = document.getElementById('modalWebAssign');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAssignModal() {
+      const modal = document.getElementById('modalWebAssign');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function submitWebAssign(e) {
+      e.preventDefault();
+      const docNo = document.getElementById('assignDocNo').value;
+      const noActionProposal = document.getElementById('assignNoAp').value.trim().toUpperCase();
+      const vendorId = document.getElementById('assignVendorId').value.trim();
+      const apStart = document.getElementById('assignApStart').value;
+      const apFinish = document.getElementById('assignApFinish').value;
+      const valueAp = document.getElementById('assignValueAp').value;
+      const catatanAdmin = document.getElementById('assignNote').value.trim();
+
+      setLoading(true, 'Menyimpan Assign & menerbitkan SPK ke Vendor...');
+      try {
+        await callGasApi('verifySPSDByAdmin', {
+          user: appState.sessionUser,
+          docNo,
+          noActionProposal,
+          vendorId,
+          apStart,
+          apFinish,
+          valueAp,
+          catatanAdmin
+        });
+        closeAssignModal();
+        await loadWebDashboard();
+      } catch (err) {
+        alert('Gagal menyimpan Assign: ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('mpromax_user') || 'null');
+        if (saved && saved.sessionToken && isAllowedAdmin(saved)) {
+          appState.sessionUser = saved;
+          enterWebWorkspace();
+        }
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>
