@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MPROMAX Web Admin — Portal Assign SPK & Mapping AP</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased min-h-screen">
@@ -55,8 +56,10 @@
             <p id="webUserScope" class="text-xs text-slate-300">Scope Wilayah: -</p>
           </div>
         </div>
-        <div class="flex items-center gap-3">
-          <button onclick="loadWebDashboard()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">↻ Refresh Data</button>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="exportEdiCompensationXlsx()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold shadow-xs">📥 EDI Agreement Compensation (.xlsx)</button>
+          <button onclick="exportEdiReportXlsx()" class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-xs font-bold shadow-xs">📊 EDI Report (.xlsx)</button>
+          <button onclick="loadWebDashboard()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700">↻ Refresh</button>
           <button onclick="handleWebLogout()" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-xs font-bold">Keluar</button>
         </div>
       </div>
@@ -169,12 +172,13 @@
     </div>
   </div>
 
-  <script src="js/config.js?v=64"></script>
-  <script src="js/api.js?v=64"></script>
+  <script src="js/config.js?v=66"></script>
+  <script src="js/api.js?v=66"></script>
   <script>
     let webFilter = 'PENDING';
     let webTrxList = [];
     let webVendors = [];
+    let webOutlets = [];
 
     const ALLOWED_WEB_ROLES = ['ADMIN R', 'ADMIN_R', 'ADMIN RFPM', 'ADMIN', 'ADMIN G', 'ADMIN_G', 'ADMIN GROUP', 'ADMIN N', 'ADMIN_N', 'ADMIN NASIONAL', 'HO', 'MASTER_HO'];
 
@@ -243,6 +247,7 @@
         const res = await callGasApi('getDashboard', { user: appState.sessionUser });
         webTrxList = Array.isArray(res.transaksi) ? res.transaksi : [];
         webVendors = Array.isArray(res.catalogs?.vendors) ? res.catalogs.vendors : [];
+        webOutlets = Array.isArray(res.outlets) ? res.outlets : [];
         updateWebKpi();
         renderWebTable();
       } catch (err) {
@@ -397,6 +402,229 @@
       }
     }
 
+    function buildEnrichedRows_() {
+      return webTrxList
+        .filter(t => String(t.Status_Alur || '').toUpperCase() !== 'CANCELLED')
+        .map((t, idx) => {
+          const oid = String(t.Outlet_ID || '').trim().toUpperCase();
+          const outMatch = webOutlets.find(o => String(o.Outlet_ID || '').trim().toUpperCase() === oid) || {};
+          const info = t.outletInfo || {};
+          const vid = String(t.Vendor_ID || '').trim();
+          const venMatch = webVendors.find(v => String(v.Vendor_ID || '').trim() === vid) || {};
+
+          return {
+            no: idx + 1,
+            docNo: t.DOCNO || '-',
+            tglDealing: t.Tanggal_Dealing || t.Created_At || '-',
+            nfpm: t.NFPM_ID || outMatch.NFPM_ID || '-',
+            grfpm: t.GRFPM_ID || outMatch.GRFPM_ID || '-',
+            rfpm: t.RFPM_ID || outMatch.RFPM_ID || '-',
+            asps: t.ASPS_ID || outMatch.ASPS_ID || '-',
+            outletId: t.Outlet_ID || '-',
+            namaOutlet: info.Nama_Outlet || t.Nama_Outlet || outMatch.Nama_Outlet || '-',
+            tipeOutlet: info.Tipe_Outlet || t.Tipe_Outlet || outMatch.Tipe_Outlet || '-',
+            alamat: info.Alamat_Lengkap || t.Alamat_Lengkap || outMatch.Alamat_Lengkap || '-',
+            kecamatan: info.Kecamatan || t.Kecamatan || outMatch.Kecamatan || '-',
+            kabKota: info.Kab_Kota || t.Kab_Kota || outMatch.Kab_Kota || '-',
+            provinsi: info.Provinsi || t.Provinsi || outMatch.Provinsi || '-',
+            pic: info.PIC_Name || t.PIC_Name || outMatch.PIC_Name || '-',
+            noHp: info.Contact_Person || t.Contact_Person || outMatch.Contact_Person || '-',
+            brand: t.Brand || '-',
+            program: t.Jenis_Program || '-',
+            detailItem: t.Detail_Materi || t.Keterangan_Item || t.Item_Promosi || '-',
+            kompensasi: t.Kompensasi || t.Skema_Kompensasi || t.Free_Goods || '-',
+            vendorId: vid || '-',
+            namaVendor: venMatch.Nama_Vendor || venMatch.Vendor_Name || vid || '-',
+            noAp: t.No_Action_Proposal || '-',
+            apStart: t.AP_Start || '-',
+            apFinish: t.AP_Finish || '-',
+            valueAp: Number(t.Value_AP || 0) || 0,
+            statusAlur: t.Status_Alur || 'MENUNGGU MAPPING AP',
+            verifiedBy: t.Verified_By || '-',
+            tglEksekusi: t.Tanggal_Eksekusi || t.Executed_At || '-',
+            tglKonfirmasi: t.Tanggal_Konfirmasi || t.Confirmed_At || '-',
+            fotoDealing: t.Foto_Dealing_URL || t.Foto_URL || '-',
+            fotoEksekusi: t.Foto_Eksekusi_URL || t.Foto_After_URL || '-'
+          };
+        });
+    }
+
+    function autoFitCols_(ws, rows) {
+      if (!rows.length) return;
+      const keys = Object.keys(rows[0]);
+      ws['!cols'] = keys.map(k => {
+        const maxLen = rows.reduce((m, r) => Math.max(m, String(r[k] ?? '').length), k.length);
+        return { wch: Math.min(42, Math.max(12, maxLen + 3)) };
+      });
+    }
+
+    function exportEdiCompensationXlsx() {
+      if (typeof XLSX === 'undefined') {
+        alert('Library Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+        return;
+      }
+      const rows = buildEnrichedRows_();
+      if (!rows.length) {
+        alert('Belum ada data transaksi untuk diekspor.');
+        return;
+      }
+
+      const sheetData = rows.map(r => ({
+        'No': r.no,
+        'Group (GRFPM)': r.grfpm,
+        'Region (RFPM)': r.rfpm,
+        'ASPS ID': r.asps,
+        'No. Dealing (DOCNO)': r.docNo,
+        'Tanggal Dealing': r.tglDealing,
+        'Kode Outlet': r.outletId,
+        'Nama Outlet': r.namaOutlet,
+        'Tipe Outlet': r.tipeOutlet,
+        'Alamat Lengkap': r.alamat,
+        'Kecamatan': r.kecamatan,
+        'Kab / Kota': r.kabKota,
+        'Provinsi': r.provinsi,
+        'PIC Outlet': r.pic,
+        'No. HP PIC': r.noHp,
+        'Brand': r.brand,
+        'Jenis Program': r.program,
+        'Rincian Materi / Item': r.detailItem,
+        'Kompensasi': r.kompensasi,
+        'Vendor ID': r.vendorId,
+        'Nama Vendor': r.namaVendor,
+        'No. Action Proposal (AP)': r.noAp,
+        'AP Start': r.apStart,
+        'AP Finish': r.apFinish,
+        'Value AP (Rp)': r.valueAp,
+        'Status Alur': r.statusAlur,
+        'Verified By': r.verifiedBy
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      autoFitCols_(ws, sheetData);
+      XLSX.utils.book_append_sheet(wb, ws, 'Agreement Compensation');
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `EDI_Agreement_Compensation_${stamp}.xlsx`);
+    }
+
+    function exportEdiReportXlsx() {
+      if (typeof XLSX === 'undefined') {
+        alert('Library Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+        return;
+      }
+      const rows = buildEnrichedRows_();
+      if (!rows.length) {
+        alert('Belum ada data transaksi untuk diekspor.');
+        return;
+      }
+
+      // Sheet 1: Summary Wilayah (Group - Region - ASPS)
+      const groupMap = new Map();
+      rows.forEach(r => {
+        const key = `${r.grfpm}|${r.rfpm}|${r.asps}`;
+        if (!groupMap.has(key)) {
+          groupMap.set(key, {
+            grfpm: r.grfpm,
+            rfpm: r.rfpm,
+            asps: r.asps,
+            outlets: new Set(),
+            dealing: 0,
+            pendingAp: 0,
+            readyExec: 0,
+            waitConfirm: 0,
+            completed: 0,
+            totalValueAp: 0
+          });
+        }
+        const g = groupMap.get(key);
+        g.outlets.add(r.outletId);
+        g.dealing += 1;
+        g.totalValueAp += r.valueAp;
+        const st = String(r.statusAlur || '').toUpperCase();
+        if (!r.noAp || r.noAp === '-' || st.includes('MENUNGGU MAPPING')) g.pendingAp += 1;
+        else if (st === 'COMPLETED' || st === 'SELESAI') g.completed += 1;
+        else if (st.includes('KONFIRMASI')) g.waitConfirm += 1;
+        else g.readyExec += 1;
+      });
+
+      const summarySheet = Array.from(groupMap.values()).map((g, i) => ({
+        'No': i + 1,
+        'Group (GRFPM)': g.grfpm,
+        'Region (RFPM)': g.rfpm,
+        'ASPS ID': g.asps,
+        'Total Outlet': g.outlets.size,
+        'Total Dealing': g.dealing,
+        'Pending Mapping AP': g.pendingAp,
+        'Ready / On Execution': g.readyExec,
+        'Menunggu Konfirmasi': g.waitConfirm,
+        'Komplit (Completed)': g.completed,
+        '% Komplit': g.dealing > 0 ? `${Math.round((g.completed / g.dealing) * 100)}%` : '0%',
+        'Total Value AP (Rp)': g.totalValueAp
+      }));
+
+      // Sheet 2: Rekap per Brand
+      const brandMap = new Map();
+      rows.forEach(r => {
+        const b = r.brand || 'LAINNYA';
+        if (!brandMap.has(b)) {
+          brandMap.set(b, { brand: b, dealing: 0, mapped: 0, completed: 0, valueAp: 0 });
+        }
+        const item = brandMap.get(b);
+        item.dealing += 1;
+        if (r.noAp && r.noAp !== '-') item.mapped += 1;
+        if (String(r.statusAlur || '').toUpperCase() === 'COMPLETED') item.completed += 1;
+        item.valueAp += r.valueAp;
+      });
+
+      const brandSheet = Array.from(brandMap.values()).map((b, i) => ({
+        'No': i + 1,
+        'Brand': b.brand,
+        'Total Dealing': b.dealing,
+        'Sudah Mapping AP': b.mapped,
+        'Komplit (Completed)': b.completed,
+        '% Komplit': b.dealing > 0 ? `${Math.round((b.completed / b.dealing) * 100)}%` : '0%',
+        'Total Value AP (Rp)': b.valueAp
+      }));
+
+      // Sheet 3: Detail Eksekusi & Dokumentasi
+      const detailSheet = rows.map(r => ({
+        'No': r.no,
+        'DOCNO': r.docNo,
+        'Group': r.grfpm,
+        'Region': r.rfpm,
+        'ASPS': r.asps,
+        'Kode Outlet': r.outletId,
+        'Nama Outlet': r.namaOutlet,
+        'Kota': r.kabKota,
+        'Brand': r.brand,
+        'Program': r.program,
+        'Vendor': r.namaVendor,
+        'No. AP': r.noAp,
+        'Value AP (Rp)': r.valueAp,
+        'Status Alur': r.statusAlur,
+        'Tgl Dealing': r.tglDealing,
+        'Tgl Eksekusi': r.tglEksekusi,
+        'Tgl Konfirmasi': r.tglKonfirmasi,
+        'Link Foto Eksekusi': r.fotoEksekusi
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.json_to_sheet(summarySheet);
+      const ws2 = XLSX.utils.json_to_sheet(brandSheet);
+      const ws3 = XLSX.utils.json_to_sheet(detailSheet);
+      autoFitCols_(ws1, summarySheet);
+      autoFitCols_(ws2, brandSheet);
+      autoFitCols_(ws3, detailSheet);
+
+      XLSX.utils.book_append_sheet(wb, ws1, 'Summary Wilayah');
+      XLSX.utils.book_append_sheet(wb, ws2, 'Rekap per Brand');
+      XLSX.utils.book_append_sheet(wb, ws3, 'Detail Eksekusi');
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `EDI_Report_${stamp}.xlsx`);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       try {
         const saved = JSON.parse(localStorage.getItem('mpromax_user') || 'null');
@@ -409,3 +637,4 @@
   </script>
 </body>
 </html>
+

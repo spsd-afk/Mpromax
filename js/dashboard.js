@@ -147,7 +147,8 @@ async function loadDashboardData(silent = false) {
 
 function getTrxStageCategory(item) {
   const st = (item.Status_Alur || item.status || item.stage || '').toUpperCase();
-  if (st.includes('COMPLETED') || st.includes('KONFIRMASI')) return 'CONFIRMATION';
+  if (st === 'COMPLETED' || st === 'SELESAI') return 'COMPLETED';
+  if (st.includes('KONFIRMASI')) return 'CONFIRMATION';
   if (st.includes('EXECUTION') || st.includes('PARTIAL') || st.includes('READY')) return 'EXECUTION';
   return 'DEALING';
 }
@@ -500,4 +501,5 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 

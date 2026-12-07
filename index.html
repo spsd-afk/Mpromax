@@ -83,26 +83,30 @@
         <!-- FLOATING SUMMARY CARD (5-KOLOM INTERNAL / 4-KOLOM VENDOR) -->
         <section class="px-4 -mt-9">
           <div class="bg-white rounded-2xl shadow-md border border-slate-100 p-3.5">
-            <div id="dashboardStatGrid" class="grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center">
-              <div class="px-1 flex flex-col items-center min-w-0">
-                <div id="statOutlet" class="text-lg font-extrabold text-slate-900 leading-tight">0</div>
-                <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Outlet</div>
+            <div id="dashboardStatGrid" class="grid grid-cols-6 divide-x divide-slate-200/80 items-start text-center">
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div id="statOutlet" class="text-base font-extrabold text-slate-900 leading-tight">0</div>
+                <div class="text-[10px] text-slate-600 mt-1 truncate w-full">Outlet</div>
               </div>
-              <div class="px-1 flex flex-col items-center min-w-0">
-                <div id="statDealing" class="text-lg font-extrabold text-slate-900 leading-tight">0</div>
-                <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div id="statDealing" class="text-base font-extrabold text-slate-900 leading-tight">0</div>
+                <div class="text-[10px] text-slate-600 mt-1 truncate w-full">Dealing</div>
               </div>
-              <div class="px-1 flex flex-col items-center min-w-0">
-                <div class="text-lg font-extrabold text-slate-900 leading-tight">0</div>
-                <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div class="text-base font-extrabold text-slate-900 leading-tight">0</div>
+                <div class="text-[10px] text-slate-600 mt-1 truncate w-full">Mapping</div>
               </div>
-              <div class="px-1 flex flex-col items-center min-w-0">
-                <div id="statExecution" class="text-lg font-extrabold text-slate-900 leading-tight">0</div>
-                <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div class="text-base font-extrabold text-slate-900 leading-tight">0</div>
+                <div class="text-[10px] text-slate-600 mt-1 truncate w-full">Execution</div>
               </div>
-              <div class="px-1 flex flex-col items-center min-w-0">
-                <div id="statConfirmation" class="text-lg font-extrabold text-slate-900 leading-tight">0</div>
-                <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div id="statConfirmation" class="text-base font-extrabold text-slate-900 leading-tight">0</div>
+                <div class="text-[10px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+              </div>
+              <div class="px-0.5 flex flex-col items-center min-w-0">
+                <div id="statCompleted" class="text-base font-extrabold text-emerald-700 leading-tight">0</div>
+                <div class="text-[10px] font-semibold text-emerald-700 mt-1 truncate w-full">Komplit</div>
               </div>
             </div>
           </div>
@@ -131,6 +135,7 @@
             <button onclick="selectStageFilter('DEALING')" data-stage="DEALING" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Dealing</button>
             <button onclick="selectStageFilter('EXECUTION')" data-stage="EXECUTION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Execution</button>
             <button onclick="selectStageFilter('CONFIRMATION')" data-stage="CONFIRMATION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Confirm</button>
+            <button onclick="selectStageFilter('COMPLETED')" data-stage="COMPLETED" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Komplit</button>
           </div>
         </section>
 
@@ -224,14 +229,15 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="js/config.js?v=64"></script>
-  <script src="js/api.js?v=64"></script>
-  <script src="js/auth.js?v=64"></script>
-  <script src="js/dashboard.js?v=64"></script>
-  <script src="js/modals.js?v=64"></script>
-  <script src="js/sync.js?v=64"></script>
+  <script src="js/config.js?v=66"></script>
+  <script src="js/api.js?v=66"></script>
+  <script src="js/auth.js?v=66"></script>
+  <script src="js/dashboard.js?v=66"></script>
+  <script src="js/modals.js?v=66"></script>
+  <script src="js/sync.js?v=66"></script>
 </body>
 </html>
+
 
 
 
