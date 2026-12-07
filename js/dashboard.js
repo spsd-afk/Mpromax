@@ -1,10 +1,10 @@
 ﻿function escapeHtml_(str) {
   return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"')
+    .replace(/'/g, '\u0027');
 }
 
 function isAnyActionModalOpen_() {
@@ -20,31 +20,59 @@ function applyRoleDashboardLayout() {
   const chipCont = document.getElementById('chipContainer');
   const titleEl = document.getElementById('lblHomeSectionTitle');
   const btnNewOutlet = document.getElementById('btnInlineNewOutlet');
+  const activeTab = appState.currentBottomTab || 'HOME';
 
   if (btnNewOutlet) {
     const canCreate = typeof canCreateOutletOrDealing === 'function' ? canCreateOutletOrDealing() : !isVendor;
-    btnNewOutlet.classList.toggle('hidden', isVendor || !canCreate);
+    btnNewOutlet.classList.toggle('hidden', isVendor || !canCreate || activeTab === 'DOCS');
   }
 
-  if (isVendor) {
-    if (titleEl) titleEl.textContent = 'Daftar Tugas Eksekusi';
-    if (chipCont && !chipCont.dataset.vendorMode) {
-      chipCont.dataset.vendorMode = '1';
-      chipCont.innerHTML = `
-        <button onclick="selectStageFilter('ALL')" data-stage="ALL" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-red-700 text-white whitespace-nowrap">Semua Tugas</button>
-        <button onclick="selectStageFilter('EXECUTION')" data-stage="EXECUTION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Siap Eksekusi</button>
-        <button onclick="selectStageFilter('CONFIRMATION')" data-stage="CONFIRMATION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Riwayat & Konfirmasi</button>
-      `;
+  if (titleEl) {
+    if (activeTab === 'DOCS') {
+      titleEl.textContent = isVendor ? 'Daftar Dokumen SPK / SPSD' : 'Daftar Semua Dokumen SPSD';
+    } else {
+      titleEl.textContent = isVendor ? 'Daftar Outlet & Tugas Eksekusi' : 'Daftar Outlet & Dokumen';
     }
-  } else {
-    if (titleEl) titleEl.textContent = 'Daftar Outlet & Dokumen';
+  }
+
+  if (isVendor && chipCont && !chipCont.dataset.vendorMode) {
+    chipCont.dataset.vendorMode = '1';
+    chipCont.innerHTML = `
+      <button onclick="selectStageFilter('ALL')" data-stage="ALL" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-red-700 text-white whitespace-nowrap">Semua Tugas</button>
+      <button onclick="selectStageFilter('EXECUTION')" data-stage="EXECUTION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Siap Eksekusi</button>
+      <button onclick="selectStageFilter('CONFIRMATION')" data-stage="CONFIRMATION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Riwayat & Konfirmasi</button>
+    `;
   }
 }
 
 function switchBottomTab(tab) {
-  document.getElementById('viewHome').classList.toggle('hidden', tab !== 'HOME' && tab !== 'DOCS');
+  appState.currentBottomTab = tab;
+  const viewHome = document.getElementById('viewHome');
+  const headerEl = viewHome?.querySelector('header');
+  const statSection = document.getElementById('dashboardStatGrid')?.closest('section');
+
+  viewHome.classList.toggle('hidden', tab !== 'HOME' && tab !== 'DOCS');
   document.getElementById('viewOutlets').classList.toggle('hidden', tab !== 'OUTLETS');
   document.getElementById('viewAccount').classList.toggle('hidden', tab !== 'ACCOUNT');
+
+  // Bedakan Beranda (Dashboard Ringkasan + Per Outlet) vs Dokumen (Fokus Daftar Dokumen SPSD)
+  if (tab === 'DOCS') {
+    if (headerEl) headerEl.classList.add('hidden');
+    if (statSection) statSection.classList.add('hidden');
+    const secRow = document.getElementById('lblHomeSectionTitle')?.closest('section');
+    if (secRow) {
+      secRow.classList.remove('mt-4');
+      secRow.classList.add('pt-4');
+    }
+  } else if (tab === 'HOME') {
+    if (headerEl) headerEl.classList.remove('hidden');
+    if (statSection) statSection.classList.remove('hidden');
+    const secRow = document.getElementById('lblHomeSectionTitle')?.closest('section');
+    if (secRow) {
+      secRow.classList.add('mt-4');
+      secRow.classList.remove('pt-4');
+    }
+  }
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.classList.remove('text-red-700');
@@ -56,7 +84,13 @@ function switchBottomTab(tab) {
     activeBtn.classList.remove('text-slate-400');
     activeBtn.classList.add('text-red-700');
   }
-  if (tab === 'OUTLETS') renderOutletCards();
+
+  applyRoleDashboardLayout();
+  if (tab === 'OUTLETS') {
+    renderOutletCards();
+  } else if (tab === 'HOME' || tab === 'DOCS') {
+    renderTransaksiCards();
+  }
 }
 
 async function loadDashboardData(silent = false) {
@@ -146,15 +180,15 @@ function getEffectiveOutletsWithDeals() {
       const masterMatch = (appState.outletList || []).find(m => String(m.Outlet_ID || '').trim().toUpperCase() === oid) || {};
       outletMap.set(oid, {
         Outlet_ID: oid,
-        Nama_Outlet: info.Nama_Outlet || masterMatch.Nama_Outlet || trx.nama_outlet || oid,
-        Tipe_Outlet: info.Tipe_Outlet || masterMatch.Tipe_Outlet || '-',
-        Provinsi: info.Provinsi || masterMatch.Provinsi || '-',
-        Kab_Kota: info.Kab_Kota || masterMatch.Kab_Kota || trx.kota || '-',
-        Kecamatan: info.Kecamatan || masterMatch.Kecamatan || '',
-        Kelurahan: info.Kelurahan || masterMatch.Kelurahan || '',
-        Alamat_Lengkap: info.Alamat_Lengkap || masterMatch.Alamat_Lengkap || '-',
-        PIC_Name: info.PIC_Name || masterMatch.PIC_Name || '-',
-        Contact_Person: info.Contact_Person || masterMatch.Contact_Person || '-',
+        Nama_Outlet: info.Nama_Outlet || trx.Nama_Outlet || masterMatch.Nama_Outlet || trx.nama_outlet || oid,
+        Tipe_Outlet: info.Tipe_Outlet || trx.Tipe_Outlet || masterMatch.Tipe_Outlet || '-',
+        Provinsi: info.Provinsi || trx.Provinsi || masterMatch.Provinsi || '-',
+        Kab_Kota: info.Kab_Kota || trx.Kab_Kota || masterMatch.Kab_Kota || trx.kota || '-',
+        Kecamatan: info.Kecamatan || trx.Kecamatan || masterMatch.Kecamatan || '',
+        Kelurahan: info.Kelurahan || trx.Kelurahan || masterMatch.Kelurahan || '',
+        Alamat_Lengkap: info.Alamat_Lengkap || trx.Alamat_Lengkap || masterMatch.Alamat_Lengkap || '-',
+        PIC_Name: info.PIC_Name || trx.PIC_Name || masterMatch.PIC_Name || '-',
+        Contact_Person: info.Contact_Person || trx.Contact_Person || masterMatch.Contact_Person || '-',
         deals: []
       });
     }
@@ -199,7 +233,7 @@ function updateStats() {
     const totalDealing = activeTrx.length;
 
     const isMapped = (t) => {
-      const ap = String(t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || "").trim();
+      const ap = String(t.No_Action_Proposal || t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || "").trim();
       const st = String(t.Status_Alur || t.status || "").toUpperCase();
       return Boolean(ap) || st.includes("EXECUTION") || st.includes("READY") || st.includes("KONFIRMASI") || st.includes("COMPLETED");
     };
@@ -336,12 +370,92 @@ function buildOutletMasterCard(o) {
     </div>`;
 }
 
+function buildSpsdDocumentCard(trx) {
+  const docNo = String(trx.DOCNO || '-').trim();
+  const safeDocNo = escapeHtml_(docNo);
+  const safeClickDoc = docNo.replace(/[^a-zA-Z0-9_-]/g, '');
+  const status = String(trx.Status_Alur || 'MENUNGGU MAPPING AP').trim();
+  const safeStatus = escapeHtml_(status);
+  const stUpper = status.toUpperCase();
+  const isCompleted = stUpper === 'COMPLETED';
+  const isDoneExec = ['COMPLETED', 'MENUNGGU KONFIRMASI', 'SELESAI', 'DONE', 'TERPASANG', 'EXECUTED'].includes(stUpper);
+
+  const oid = escapeHtml_(trx.Outlet_ID || '-');
+  const namaOutlet = escapeHtml_(trx.Nama_Outlet || trx.outletInfo?.Nama_Outlet || trx.Outlet_ID || '-');
+  const kota = escapeHtml_(trx.Kab_Kota || trx.outletInfo?.Kab_Kota || '-');
+  const brand = escapeHtml_(trx.Brand || '-');
+  const prog = escapeHtml_(trx.Jenis_Program || '-');
+  const ap = escapeHtml_(trx.No_Action_Proposal || 'Menunggu AP');
+
+  const badgeCls = isCompleted
+    ? 'bg-emerald-100 text-emerald-800'
+    : (stUpper.includes('KONFIRMASI') ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800');
+
+  return `
+    <div onclick="openActionModal('${safeClickDoc}', '${safeStatus}')" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 hover:border-red-200 active:scale-[0.99] transition cursor-pointer space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-extrabold font-mono text-red-700 bg-red-50 border border-red-100 px-2 py-0.5 rounded-md">${safeDocNo}</span>
+            <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md font-mono">${oid}</span>
+          </div>
+          <h4 class="font-bold text-sm text-slate-800 mt-1.5">${namaOutlet}</h4>
+          <p class="text-[11px] text-slate-500">${brand} — ${prog} • ${kota}</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeCls} shrink-0">${safeStatus}</span>
+      </div>
+
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+        <span class="text-slate-500">No. AP: <strong class="font-mono text-slate-700">${ap}</strong></span>
+        <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+          ${isDoneExec ? `
+            <button type="button" onclick="printVendorExecutionDocument('${safeClickDoc}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold shadow-xs">
+              🖨️ ${isCompleted ? 'Download Dokumentasi' : 'Cetak Bukti'}
+            </button>
+          ` : `
+            <button type="button" onclick="printSpsdDocument('${safeClickDoc}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">
+              🖨️ Cetak SPSD
+            </button>
+          `}
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderTransaksiCards() {
   const container = document.getElementById('cardListContainer');
   if (!container) return;
   const q = (document.getElementById('searchQuery')?.value || '').trim().toLowerCase();
   const stage = appState.currentStageFilter || 'ALL';
+  const activeTab = appState.currentBottomTab || 'HOME';
 
+  // MODE TAB DOKUMEN: Tampilkan langsung daftar dokumen SPSD individual
+  if (activeTab === 'DOCS') {
+    const isVendor = typeof isVendorUser === 'function' && isVendorUser();
+    const vendorId = String(appState.sessionUser?.userId || '').trim().toUpperCase();
+    const allTrx = appState.dashboardCache.transaksi || [];
+
+    const filteredDocs = allTrx.filter(t => {
+      if (isVendor && vendorId && String(t.Vendor_ID || '').trim().toUpperCase() !== vendorId) return false;
+      const matchStage = stage === 'ALL' || stage === 'OUTLET' || getTrxStageCategory(t) === stage;
+      const text = `${t.DOCNO || ''} ${t.Outlet_ID || ''} ${t.Nama_Outlet || ''} ${t.Brand || ''} ${t.Jenis_Program || ''} ${t.Kab_Kota || ''} ${t.No_Action_Proposal || ''}`.toLowerCase();
+      return matchStage && (!q || text.includes(q));
+    });
+
+    if (!filteredDocs.length) {
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl p-8 text-center border border-slate-100">
+          <div class="text-xs font-semibold text-slate-500">Dokumen SPSD tidak ditemukan</div>
+          <p class="text-[11px] text-slate-400 mt-1">Cari dengan nomor DOCNO, kode outlet, atau pilih filter tahap lain.</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = filteredDocs.map(buildSpsdDocumentCard).join('');
+    return;
+  }
+
+  // MODE TAB BERANDA: Tampilkan daftar dikelompokkan per Outlet
   const outlets = getEffectiveOutletsWithDeals().filter(o => {
     const matchStage =
       stage === 'ALL' ||
@@ -386,3 +500,4 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+

@@ -1138,7 +1138,7 @@ function openOutletDetailModal(outletId) {
               <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                 ${(() => {
                   const stUpper = String(status || '').toUpperCase();
-                  const isDoneExec = ['MENUNGGU KONFIRMASI', 'SELESAI', 'DONE', 'TERPASANG', 'EXECUTED'].includes(stUpper);
+                  const isDoneExec = ['MENUNGGU KONFIRMASI', 'COMPLETED', 'SELESAI', 'DONE', 'TERPASANG', 'EXECUTED'].includes(stUpper);
                   if (isVendor) {
                     if (isDoneExec) {
                       return `<button type="button" onclick="printVendorExecutionDocument('${docNo}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shrink-0 shadow-sm">${status === 'COMPLETED' ? '🖨️ Dokumentasi Lengkap' : '🖨️ Cetak Bukti Eksekusi'}</button>`;
@@ -2131,10 +2131,19 @@ function openVendorExecutionModal(trx) {
 
       ${!isReady ? `
         <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
-          Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mencetak SPSD atau menunggu status siap eksekusi.
+          Dokumen ini berstatus <strong>${st}</strong>. Anda dapat mengunduh / mencetak dokumentasi lengkap di bawah ini.
         </div>
-        <div>
-          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-full py-3 rounded-xl bg-slate-800 text-white font-bold">Tutup</button>
+        <div class="space-y-2">
+          ${['COMPLETED', 'MENUNGGU KONFIRMASI', 'SELESAI', 'DONE', 'TERPASANG', 'EXECUTED'].includes(st) ? `
+            <button type="button" onclick="printVendorExecutionDocument('${trx.DOCNO}')" class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-md">
+              🖨️ Download / Cetak Dokumentasi Lengkap
+            </button>
+          ` : `
+            <button type="button" onclick="printSpsdDocument('${trx.DOCNO}')" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold shadow-md">
+              🖨️ Download / Cetak Dokumen SPSD
+            </button>
+          `}
+          <button type="button" onclick="document.getElementById('modalVendorExec').style.display='none'; forceUnlockScreen(); if(typeof renderTransaksiCards==='function') renderTransaksiCards(); if(typeof renderOutletCards==='function') renderOutletCards();" class="w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold">Tutup</button>
         </div>
       ` : `
         <form onsubmit="handleSubmitVendorExec(event, '${trx.DOCNO}')" class="space-y-3">
@@ -2699,6 +2708,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
