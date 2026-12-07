@@ -1,19 +1,33 @@
-﻿function isAnyActionModalOpen_() {
+﻿function escapeHtml_(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isAnyActionModalOpen_() {
   const ids = ['modalVendorExec', 'modalInternalConf', 'modalDealing', 'modalOutlet', 'modalOutletDetail', 'modalReadOnlySpsd'];
   return ids.some(id => {
     const el = document.getElementById(id);
     return el && el.style.display !== 'none' && !el.classList.contains('hidden');
   });
 }
+
 function applyRoleDashboardLayout() {
   const isVendor = typeof isVendorUser === 'function' && isVendorUser();
-  const quickSec = document.getElementById('quickAccessSection');
   const chipCont = document.getElementById('chipContainer');
-  const fabBtn = document.getElementById('navFabAdd');
+  const titleEl = document.getElementById('lblHomeSectionTitle');
+  const btnNewOutlet = document.getElementById('btnInlineNewOutlet');
+
+  if (btnNewOutlet) {
+    const canCreate = typeof canCreateOutletOrDealing === 'function' ? canCreateOutletOrDealing() : !isVendor;
+    btnNewOutlet.classList.toggle('hidden', isVendor || !canCreate);
+  }
 
   if (isVendor) {
-    if (quickSec) quickSec.classList.add('hidden');
-    if (fabBtn) fabBtn.style.display = 'none';
+    if (titleEl) titleEl.textContent = 'Daftar Tugas Eksekusi';
     if (chipCont && !chipCont.dataset.vendorMode) {
       chipCont.dataset.vendorMode = '1';
       chipCont.innerHTML = `
@@ -22,16 +36,15 @@ function applyRoleDashboardLayout() {
         <button onclick="selectStageFilter('CONFIRMATION')" data-stage="CONFIRMATION" class="stage-chip px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 whitespace-nowrap">Riwayat & Konfirmasi</button>
       `;
     }
+  } else {
+    if (titleEl) titleEl.textContent = 'Daftar Outlet & Dokumen';
   }
 }
 
 function switchBottomTab(tab) {
-  const isVendor = typeof isVendorUser === 'function' && isVendorUser();
   document.getElementById('viewHome').classList.toggle('hidden', tab !== 'HOME' && tab !== 'DOCS');
   document.getElementById('viewOutlets').classList.toggle('hidden', tab !== 'OUTLETS');
   document.getElementById('viewAccount').classList.toggle('hidden', tab !== 'ACCOUNT');
-  const quickSec = document.getElementById('quickAccessSection');
-  if (quickSec) quickSec.classList.toggle('hidden', tab === 'DOCS' || isVendor);
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.classList.remove('text-red-700');
@@ -157,42 +170,14 @@ function updateStats() {
     const trxList = Array.isArray(state.dashboardCache?.transaksi)
       ? state.dashboardCache.transaksi
       : (Array.isArray(window.transaksiList) ? window.transaksiList : []);
-    const outletList = (typeof outletList !== "undefined" && Array.isArray(outletList))
-      ? outletList
-      : (Array.isArray(state.outletList) ? state.outletList : []);
+    const currentOutlets = Array.isArray(state.outletList)
+      ? state.outletList
+      : (Array.isArray(window.outletList) ? window.outletList : []);
 
-    const bodyText = (document.body?.innerText || "").toUpperCase();
-    const hasVendorBadge = Array.from(document.querySelectorAll("span, div, p, small")).some(el => {
-      if (el.children.length > 0) return false;
-      return /^(VENDOR|MITRA_VENDOR|PARTNER_VENDOR)$/.test((el.textContent || "").trim().toUpperCase());
-    });
+    const isVendorMode = (typeof isVendorUser === "function" && isVendorUser()) ||
+      String(state.sessionUser?.role || state.sessionUser?.userType || "").toUpperCase().includes("VENDOR");
 
-    const roleStr = String(
-      state.currentUser?.role ||
-      state.currentUser?.tipe ||
-      state.user?.role ||
-      state.userRole ||
-      state.role ||
-      state.loginRole ||
-      state.session?.role ||
-      ""
-    ).toUpperCase();
-
-    const isVendorMode =
-      roleStr.includes("VENDOR") ||
-      hasVendorBadge ||
-      Boolean(document.getElementById("viewVendor")) ||
-      Boolean(document.getElementById("vendorDashboard")) ||
-      /\bVENDOR\b/.test(bodyText);
-
-    const vendorId = String(
-      state.currentUser?.vendorId ||
-      state.currentUser?.idVendor ||
-      state.currentUser?.id ||
-      state.user?.vendorId ||
-      state.vendorId ||
-      ""
-    ).trim().toLowerCase();
+    const vendorId = String(state.sessionUser?.userId || state.sessionUser?.id || "").trim().toLowerCase();
 
     const scopedTrx = isVendorMode && vendorId
       ? trxList.filter(t => {
@@ -210,7 +195,7 @@ function updateStats() {
         .map(t => String(t.ID_Outlet || t.Id_Outlet || t.Outlet_ID || t.outletId || t.Nama_Outlet || "").trim().toLowerCase())
         .filter(Boolean)
     );
-    const totalOutlets = outletList.length > 0 ? outletList.length : outletIdsFromTrx.size;
+    const totalOutlets = currentOutlets.length > 0 ? currentOutlets.length : outletIdsFromTrx.size;
     const totalDealing = activeTrx.length;
 
     const isMapped = (t) => {
@@ -239,129 +224,65 @@ function updateStats() {
       </span>
     `;
 
-    const applyToRoot = (rootEl) => {
-      if (!rootEl) return;
+    const targetGrid = document.getElementById("dashboardStatGrid");
+    if (!targetGrid) return;
 
-      // Sembunyikan kartu circle 01-04 lama
-      const circleLabels = Array.from(rootEl.querySelectorAll("div, span")).filter(el =>
-        el.children.length === 0 && /^0[1-4]$/.test((el.textContent || "").trim()) && !el.closest("header, nav")
-      );
-      circleLabels.forEach(el => {
-        const card = el.closest("[class*='rounded']") || el.parentElement;
-        if (card) card.style.display = "none";
-      });
-
-      // Sembunyikan bagian Akses Cepat Lapangan
-      rootEl.querySelectorAll("div, h2, h3, p, span").forEach(el => {
-        if (el.closest("header, nav") || el.children.length > 2) return;
-        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-        if (txt === "akses cepat lapangan") {
-          const sectionBox = el.closest("section, div.mb-4, div.mt-4, div.px-4") || el.parentElement;
-          if (sectionBox) sectionBox.style.display = "none";
-        }
-      });
-
-      // Sembunyikan Total Dokumen Aktif & Lihat Semua
-      rootEl.querySelectorAll("div, span, p, a, button").forEach(el => {
-        if (el.closest("header, nav") || el.children.length > 1) return;
-        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-        if (txt === "total dokumen aktif" || txt === "lihat semua") {
-          const rowBox = el.closest(".flex, .grid, [class*='justify-between']") || el.parentElement;
-          if (rowBox) rowBox.style.display = "none";
-        }
-      });
-
-      // Cari container grid statistik (baik grid lama maupun yang sudah dibuat)
-      const statLabels = Array.from(rootEl.querySelectorAll("div, span, p")).filter(el => {
-        if (el.children.length > 0 || el.closest("header, nav")) return false;
-        const t = (el.textContent || "").trim().toLowerCase();
-        return t === "outlet" || t === "dealing" || t === "mapping" || t === "execution" || t === "confirm";
-      });
-
-      const targetGrid = statLabels.length > 0
-        ? statLabels[0].closest(".grid, [class*='grid-cols']")
-        : null;
-
-      if (targetGrid) {
-        const isVendorContainer = isVendorMode || Boolean(rootEl.closest("#viewVendor, #vendorDashboard"));
-        if (isVendorContainer) {
-          targetGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center pt-2";
-          targetGrid.innerHTML = `
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
-              ${pillHtml(pendingMapCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
-              ${pillHtml(pendingExecCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
-              ${pillHtml(pendingConfCount)}
-            </div>
-          `;
-        } else {
-          targetGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center pt-2";
-          targetGrid.innerHTML = `
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Outlet</div>
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
-              ${pillHtml(pendingMapCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
-              ${pillHtml(pendingExecCount)}
-            </div>
-            <div class="px-1 flex flex-col items-center min-w-0">
-              <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-              <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
-              ${pillHtml(pendingConfCount)}
-            </div>
-          `;
-        }
-      }
-    };
-
-    applyToRoot(document.body);
-
-    if (!window.__statsObserver && document.body) {
-      window.__statsObserver = true;
-      let timer = null;
-      const obs = new MutationObserver(() => {
-        const hasLegacyOrOutletInVendor = Array.from(document.querySelectorAll("div, span")).some(el => {
-          if (el.children.length > 0 || el.closest("header, nav")) return false;
-          const t = (el.textContent || "").trim();
-          if (/^0[1-4]$/.test(t)) return true;
-          if (isVendorMode && t.toLowerCase() === "outlet") return true;
-          return false;
-        });
-        if (hasLegacyOrOutletInVendor) {
-          clearTimeout(timer);
-          timer = setTimeout(() => updateStats(), 60);
-        }
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
+    if (isVendorMode) {
+      targetGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center";
+      targetGrid.innerHTML = `
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
+          ${pillHtml(pendingMapCount)}
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
+          ${pillHtml(pendingExecCount)}
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+          ${pillHtml(pendingConfCount)}
+        </div>
+      `;
+    } else {
+      targetGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center";
+      targetGrid.innerHTML = `
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Outlet</div>
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
+          ${pillHtml(pendingMapCount)}
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
+          ${pillHtml(pendingExecCount)}
+        </div>
+        <div class="px-1 flex flex-col items-center min-w-0">
+          <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
+          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
+          ${pillHtml(pendingConfCount)}
+        </div>
+      `;
     }
   } catch (err) {
     console.warn("updateStats error:", err);
   }
 }
+
 function selectStageFilter(stage) {
   appState.currentStageFilter = stage;
   document.querySelectorAll('.stage-chip').forEach(chip => {
@@ -374,20 +295,22 @@ function selectStageFilter(stage) {
 }
 
 function buildOutletMasterCard(o) {
-  const id = o.Outlet_ID || '-';
-  const nama = o.Nama_Outlet || 'Outlet Tanpa Nama';
-  const tipe = o.Tipe_Outlet || '-';
-  const kota = o.Kab_Kota || '-';
-  const kec = o.Kecamatan || '';
-  const pic = o.PIC_Name || '-';
-  const hp = o.Contact_Person || '-';
+  const rawId = String(o.Outlet_ID || '-').trim();
+  const id = escapeHtml_(rawId);
+  const safeClickId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const nama = escapeHtml_(o.Nama_Outlet || 'Outlet Tanpa Nama');
+  const tipe = escapeHtml_(o.Tipe_Outlet || '-');
+  const kota = escapeHtml_(o.Kab_Kota || '-');
+  const kec = escapeHtml_(o.Kecamatan || '');
+  const pic = escapeHtml_(o.PIC_Name || '-');
+  const hp = escapeHtml_(o.Contact_Person || '-');
   const deals = Array.isArray(o.deals) ? o.deals : [];
   const dealCount = deals.length;
-  const latestStatus = dealCount > 0 ? (deals[0].Status_Alur || 'AKTIF') : 'BELUM ADA DEALING';
+  const latestStatus = escapeHtml_(dealCount > 0 ? (deals[0].Status_Alur || 'AKTIF') : 'BELUM ADA DEALING');
   const isVendor = typeof isVendorUser === 'function' && isVendorUser();
 
   return `
-    <div onclick="openOutletDetailModal('${id}')" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 hover:border-red-200 active:scale-[0.99] transition cursor-pointer space-y-2.5">
+    <div onclick="openOutletDetailModal('${safeClickId}')" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 hover:border-red-200 active:scale-[0.99] transition cursor-pointer space-y-2.5">
       <div class="flex items-start justify-between gap-2">
         <div>
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -463,21 +386,3 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

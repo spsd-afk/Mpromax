@@ -7,14 +7,18 @@
 
   setLoading(true, 'Memverifikasi akun...');
   try {
+    const primaryType = /^\d+$/.test(userId) ? 'VENDOR' : 'INTERNAL';
+    const fallbackType = primaryType === 'VENDOR' ? 'INTERNAL' : 'VENDOR';
     let res;
     try {
-      res = await callGasApi('login', { loginType: 'INTERNAL', userId, pin });
-      if (!res || (!res.userId && !res.user && !res.data)) throw new Error('Coba vendor');
+      res = await callGasApi('login', { loginType: primaryType, userId, pin });
+      if (!res || (!res.userId && !res.user && !res.data)) throw new Error('Coba tipe lain');
     } catch (_) {
-      res = await callGasApi('login', { loginType: 'VENDOR', userId, pin });
+      res = await callGasApi('login', { loginType: fallbackType, userId, pin });
     }
-    appState.sessionUser = res.user || res.data || { ...res, id: res.userId || userId };
+    const userObj = res.user || res.data || { ...res, id: res.userId || userId };
+    if (res.sessionToken) userObj.sessionToken = res.sessionToken;
+    appState.sessionUser = userObj;
     localStorage.setItem('mpromax_user', JSON.stringify(appState.sessionUser));
     enterApp();
   } catch (err) {
@@ -53,8 +57,8 @@ function enterApp() {
   document.getElementById('accGrfpm').textContent = user.grfpmId || '-';
   document.getElementById('accRfpm').textContent = user.rfpmId || '-';
 
-  // Sembunyikan fitur registrasi & tab Outlet khusus untuk Vendor
-  ['btnQuickOutlet', 'navFabAdd', 'navOutlets', 'btnOutletTabNew'].forEach(id => {
+  // Sembunyikan fitur Outlet khusus untuk Vendor
+  ['btnInlineNewOutlet', 'navOutlets', 'btnOutletTabNew'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('hidden', isVendor);
   });
@@ -73,8 +77,13 @@ window.addEventListener('DOMContentLoaded', () => {
   const saved = localStorage.getItem('mpromax_user');
   if (saved) {
     try {
-      appState.sessionUser = JSON.parse(saved);
-      enterApp();
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.sessionToken) {
+        appState.sessionUser = parsed;
+        enterApp();
+      } else {
+        localStorage.removeItem('mpromax_user');
+      }
     } catch (_) {}
   }
 });
