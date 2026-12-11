@@ -60,9 +60,18 @@
     };
   }
 
-  window.triggerRealtimeSync = async function (force = false) {
-    const st = getState_();
-    if (isSyncing || !st?.sessionUser?.sessionToken) return;
+function hasActiveFormModal_() {
+const modalIds = ['modalVendorExec', 'modalDealing', 'modalNewOutlet', 'modalConfirmFps', 'modalOutletDetail', 'modalMasterRevise', 'modalMappingAp'];
+return modalIds.some(id => {
+  const el = document.getElementById(id);
+  return el && el.style.display && el.style.display !== 'none';
+});
+}
+
+window.triggerRealtimeSync = async function (force = false) {
+const st = getState_();
+if (isSyncing || !st?.sessionUser?.sessionToken) return;
+if (hasActiveFormModal_()) return;
     if (!navigator.onLine) {
       showSyncBadge('Offline', false);
       return;
@@ -100,8 +109,8 @@
     syncTimer = setInterval(() => window.triggerRealtimeSync(false), POLL_INTERVAL_MS);
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        window.triggerRealtimeSync(true);
+      if (document.visibilityState === 'visible' && !hasActiveFormModal_()) {
+        setTimeout(() => { if (!hasActiveFormModal_()) window.triggerRealtimeSync(false); }, 1500);
       }
     });
 
@@ -110,3 +119,4 @@
     });
   });
 })();
+

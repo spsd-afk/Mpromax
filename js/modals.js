@@ -1889,7 +1889,7 @@ async function printSpsdDocument(docNo) {
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
               ${fotoList.map((src, idxF) => `
                 <div style="border:1px solid #cbd5e1;border-radius:8px;padding:6px;text-align:center;background:#f8fafc;">
-                  <img src="${src}" style="width:100%;aspect-ratio:3/4; object-fit:cover; background:#f8fafc;border-radius:6px;" onerror="this.style.display='none'">
+                  <img src="${src}" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:3/4; object-fit:cover; background:#f8fafc;border-radius:6px;" onerror="if(!this.dataset.fb1){this.dataset.fb1='1';const m=this.src.match(/\/d\/([a-zA-Z0-9_-]+)/);if(m){this.src='https://drive.google.com/thumbnail?id='+m[1]+'&sz=w1200';return;}}if(!this.dataset.fb2){this.dataset.fb2='1';const m=this.src.match(/id=([a-zA-Z0-9_-]+)/);if(m){this.src='https://drive.google.com/uc?export=view&id='+m[1];return;}}">
                   <div style="font-size:10px;color:#334155;font-weight:bold;margin-top:4px;">Foto Dealing #${idxF + 1}</div>
                 </div>
               `).join("")}
@@ -2047,6 +2047,13 @@ function openActionModal(docNo, status) {
 
 let selectedVendorExecPhotos = [];
 
+function formatVendorFreshMoneyInput(el) {
+if (!el) return;
+const digits = String(el.value || '').replace(/\D/g, '');
+el.dataset.rawNumber = digits;
+el.value = digits ? ('Rp ' + Number(digits).toLocaleString('id-ID')) : '';
+}
+
 function openVendorExecutionModal(trx) {
   selectedVendorExecPhotos = [];
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
@@ -2081,7 +2088,7 @@ function openVendorExecutionModal(trx) {
               </div>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-600">Realisasi Diserahkan (Rp):</span>
-                <input type="text" inputmode="numeric" value="" placeholder="Rp 0" data-line-id="${lineId}" data-nama="${nama}" data-raw-number="" oninput="const d=this.value.replace(/\D/g,\x27\x27);this.dataset.rawNumber=d;this.value=d?(\x27Rp \x27+Number(d).toLocaleString(\x27id-ID\x27)):\x27\x27;" data-is-fresh="1" class="vendor-qty-inp w-40 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
+                <input type="text" inputmode="numeric" value="" placeholder="Rp 0" data-line-id="${lineId}" data-nama="${nama}" data-raw-number="" oninput="formatVendorFreshMoneyInput(this)" data-is-fresh="1" class="vendor-qty-inp w-40 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-right font-extrabold text-emerald-900">
               </div>
             </div>`;
         }
@@ -2711,6 +2718,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
