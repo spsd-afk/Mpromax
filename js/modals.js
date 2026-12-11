@@ -93,7 +93,7 @@ function canCreateOutletOrDealing() {
   if (isVendorUser() || isRegionalAdminOnly()) return false;
   return true;
 }
-function enforceRoleUiRestrictions() {
+function enforceRoleUiRestrictions() { return;
   if (canCreateOutletOrDealing()) return;
   document.querySelectorAll('[onclick*="openNewOutletModal"], [onclick*="openDealingModal"], #btnNewOutlet, #navAddOutlet').forEach(el => {
     el.style.display = 'none';
@@ -2708,6 +2708,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 

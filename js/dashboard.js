@@ -233,88 +233,77 @@ function updateStats() {
     const totalOutlets = currentOutlets.length > 0 ? currentOutlets.length : outletIdsFromTrx.size;
     const totalDealing = activeTrx.length;
 
-    const isMapped = (t) => {
-      const ap = String(t.No_Action_Proposal || t.No_AP || t.Nomor_AP || t.noAp || t.AP_No || "").trim();
+    const readyExecCount = activeTrx.filter(t => {
+      const st = String(t.Status_Alur || t.status || "READY EXECUTION").toUpperCase();
+      return st.includes("READY") || st.includes("EXECUTION") || st.includes("PARTIAL") || st.includes("MENUNGGU MAPPING");
+    }).length;
+
+    const confirmCount = activeTrx.filter(t => {
       const st = String(t.Status_Alur || t.status || "").toUpperCase();
-      return Boolean(ap) || st.includes("EXECUTION") || st.includes("READY") || st.includes("KONFIRMASI") || st.includes("COMPLETED");
-    };
+      return st.includes("KONFIRMASI") || st === "EXECUTED" || st === "TERPASANG";
+    }).length;
 
-    const mappedCount = activeTrx.filter(isMapped).length;
-    const pendingMapCount = Math.max(0, totalDealing - mappedCount);
-
-    const isExecuted = (t) => {
+    const completedCount = activeTrx.filter(t => {
       const st = String(t.Status_Alur || t.status || "").toUpperCase();
-      return st.includes("KONFIRMASI") || st.includes("COMPLETED");
+      return st === "COMPLETED" || st === "SELESAI";
+    }).length;
+
+    const pillHtml = (count, tone = "amber") => {
+      const cls = tone === "blue"
+        ? "bg-blue-50 text-blue-700 border border-blue-200/70"
+        : "bg-amber-50 text-amber-800 border border-amber-200/70";
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full ${cls} text-[9px] font-bold leading-tight mt-1 whitespace-nowrap">Pending: ${count}</span>`;
     };
-
-    const executedCount = activeTrx.filter(isExecuted).length;
-    const pendingExecCount = Math.max(0, mappedCount - executedCount);
-
-    const completedCount = activeTrx.filter(t => String(t.Status_Alur || t.status || "").toUpperCase() === "COMPLETED").length;
-    const pendingConfCount = Math.max(0, executedCount - completedCount);
-
-    const pillHtml = (count) => `
-      <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold leading-tight mt-1 whitespace-nowrap">
-        Pending: <strong class="font-bold ml-1">${count}</strong>
-      </span>
-    `;
 
     const targetGrid = document.getElementById("dashboardStatGrid");
     if (!targetGrid) return;
 
     if (isVendorMode) {
-      targetGrid.className = "grid grid-cols-4 divide-x divide-slate-200/80 items-start text-center";
+      targetGrid.className = "grid grid-cols-3 divide-x divide-slate-200/80 items-start text-center";
       targetGrid.innerHTML = `
-        <div class="px-1 flex flex-col items-center min-w-0">
+        <button type="button" onclick="selectStageFilter('ALL')" class="px-1 flex flex-col items-center min-w-0 hover:bg-slate-50 rounded-lg py-0.5 transition">
           <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
-          ${pillHtml(pendingMapCount)}
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
-          ${pillHtml(pendingExecCount)}
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
-          ${pillHtml(pendingConfCount)}
-        </div>
+          <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate w-full">Total Tugas</div>
+        </button>
+        <button type="button" onclick="selectStageFilter('EXECUTION')" class="px-1 flex flex-col items-center min-w-0 hover:bg-blue-50/50 rounded-lg py-0.5 transition">
+          <div class="text-lg font-extrabold text-blue-700 leading-tight">${readyExecCount}</div>
+          <div class="text-[10px] font-semibold text-slate-600 mt-0.5 truncate w-full">Siap Eksekusi</div>
+          ${pillHtml(readyExecCount, "blue")}
+        </button>
+        <button type="button" onclick="selectStageFilter('CONFIRMATION')" class="px-1 flex flex-col items-center min-w-0 hover:bg-emerald-50/50 rounded-lg py-0.5 transition">
+          <div class="text-lg font-extrabold text-emerald-700 leading-tight">${confirmCount + completedCount}</div>
+          <div class="text-[10px] font-semibold text-emerald-700 mt-0.5 truncate w-full">Terkirim</div>
+        </button>
       `;
     } else {
       targetGrid.className = "grid grid-cols-5 divide-x divide-slate-200/80 items-start text-center";
       targetGrid.innerHTML = `
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Outlet</div>
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Dealing</div>
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${mappedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Mapping</div>
-          ${pillHtml(pendingMapCount)}
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${executedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Execution</div>
-          ${pillHtml(pendingExecCount)}
-        </div>
-        <div class="px-1 flex flex-col items-center min-w-0">
-          <div class="text-lg font-extrabold text-slate-900 leading-tight">${completedCount}</div>
-          <div class="text-[11px] text-slate-600 mt-1 truncate w-full">Confirm</div>
-          ${pillHtml(pendingConfCount)}
-        </div>
+        <button type="button" onclick="selectStageFilter('OUTLET')" class="px-0.5 flex flex-col items-center min-w-0 hover:bg-slate-50 rounded-lg py-0.5 transition">
+          <div id="statOutlet" class="text-base font-extrabold text-slate-900 leading-tight">${totalOutlets}</div>
+          <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate w-full">Outlet</div>
+        </button>
+        <button type="button" onclick="selectStageFilter('DEALING')" class="px-0.5 flex flex-col items-center min-w-0 hover:bg-slate-50 rounded-lg py-0.5 transition">
+          <div id="statDealing" class="text-base font-extrabold text-slate-900 leading-tight">${totalDealing}</div>
+          <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate w-full">Dealing</div>
+        </button>
+        <button type="button" onclick="selectStageFilter('EXECUTION')" class="px-0.5 flex flex-col items-center min-w-0 hover:bg-blue-50/50 rounded-lg py-0.5 transition">
+          <div class="text-base font-extrabold text-blue-700 leading-tight">${readyExecCount}</div>
+          <div class="text-[10px] font-semibold text-slate-600 mt-0.5 truncate w-full">Eksekusi</div>
+          ${pillHtml(readyExecCount, "blue")}
+        </button>
+        <button type="button" onclick="selectStageFilter('CONFIRMATION')" class="px-0.5 flex flex-col items-center min-w-0 hover:bg-amber-50/50 rounded-lg py-0.5 transition">
+          <div id="statConfirmation" class="text-base font-extrabold text-amber-600 leading-tight">${confirmCount}</div>
+          <div class="text-[10px] font-semibold text-slate-600 mt-0.5 truncate w-full">Confirm</div>
+          ${pillHtml(confirmCount, "amber")}
+        </button>
+        <button type="button" onclick="selectStageFilter('COMPLETED')" class="px-0.5 flex flex-col items-center min-w-0 hover:bg-emerald-50/50 rounded-lg py-0.5 transition">
+          <div id="statCompleted" class="text-base font-extrabold text-emerald-700 leading-tight">${completedCount}</div>
+          <div class="text-[10px] font-bold text-emerald-700 mt-0.5 truncate w-full">Komplit</div>
+        </button>
       `;
     }
   } catch (err) {
-    console.warn("updateStats error:", err);
+    console.error("updateStats error:", err);
   }
 }
 
@@ -386,7 +375,7 @@ function buildSpsdDocumentCard(trx) {
   const kota = escapeHtml_(trx.Kab_Kota || trx.outletInfo?.Kab_Kota || '-');
   const brand = escapeHtml_(trx.Brand || '-');
   const prog = escapeHtml_(trx.Jenis_Program || '-');
-  const ap = escapeHtml_(trx.No_Action_Proposal || 'Direct (Tanpa AP)');
+  const hasAp = Boolean(String(trx.No_Action_Proposal || '').trim()); const ap = hasAp ? escapeHtml_(trx.No_Action_Proposal) : 'Tanpa AP • Langsung Jalan';
 
   const badgeCls = isCompleted
     ? 'bg-emerald-100 text-emerald-800'
@@ -407,7 +396,7 @@ function buildSpsdDocumentCard(trx) {
       </div>
 
       <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-        <span class="text-slate-500">No. AP: <strong class="font-mono text-slate-700">${ap}</strong></span>
+        <span class="text-slate-500"><span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${hasAp ? 'bg-indigo-50 text-indigo-700 font-mono' : 'bg-sky-50 text-sky-700 border border-sky-200/70'}">${ap}</span></span>
         <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
           ${isDoneExec ? `
             <button type="button" onclick="printVendorExecutionDocument('${safeClickDoc}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold shadow-xs">
@@ -501,6 +490,7 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 
 
