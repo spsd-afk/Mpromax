@@ -149,7 +149,7 @@ function getTrxStageCategory(item) {
   const st = (item.Status_Alur || item.status || item.stage || '').toUpperCase();
   if (st === 'COMPLETED' || st === 'SELESAI') return 'COMPLETED';
   if (st.includes('KONFIRMASI')) return 'CONFIRMATION';
-  if (st.includes('EXECUTION') || st.includes('PARTIAL') || st.includes('READY')) return 'EXECUTION';
+  if (st.includes('EXECUTION') || st.includes('PARTIAL') || st.includes('READY') || st.includes('MENUNGGU MAPPING')) return 'EXECUTION';
   return 'DEALING';
 }
 
@@ -375,7 +375,7 @@ function buildSpsdDocumentCard(trx) {
   const docNo = String(trx.DOCNO || '-').trim();
   const safeDocNo = escapeHtml_(docNo);
   const safeClickDoc = docNo.replace(/[^a-zA-Z0-9_-]/g, '');
-  const status = String(trx.Status_Alur || 'MENUNGGU MAPPING AP').trim();
+  const status = String(trx.Status_Alur || 'READY EXECUTION').trim();
   const safeStatus = escapeHtml_(status);
   const stUpper = status.toUpperCase();
   const isCompleted = stUpper === 'COMPLETED';
@@ -386,7 +386,7 @@ function buildSpsdDocumentCard(trx) {
   const kota = escapeHtml_(trx.Kab_Kota || trx.outletInfo?.Kab_Kota || '-');
   const brand = escapeHtml_(trx.Brand || '-');
   const prog = escapeHtml_(trx.Jenis_Program || '-');
-  const ap = escapeHtml_(trx.No_Action_Proposal || 'Menunggu AP');
+  const ap = escapeHtml_(trx.No_Action_Proposal || 'Direct (Tanpa AP)');
 
   const badgeCls = isCompleted
     ? 'bg-emerald-100 text-emerald-800'
@@ -501,5 +501,6 @@ if (typeof enforceRoleUiRestrictions === 'function') {
     };
   }
 }
+
 
 

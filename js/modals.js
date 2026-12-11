@@ -1117,7 +1117,7 @@ function openOutletDetailModal(outletId) {
   const dealsHtml = deals.length
     ? deals.map(d => {
         const docNo = d.DOCNO || '-';
-        const status = d.Status_Alur || 'MENUNGGU MAPPING AP';
+        const status = d.Status_Alur || 'READY EXECUTION';
         const brand = d.Brand || '-';
         const prog = d.Jenis_Program || '-';
         const periode = (d.Contract_Start && d.Contract_End) ? `${d.Contract_Start} s/d ${d.Contract_End}` : '-';
@@ -1700,7 +1700,7 @@ async function handleSubmitSpsd(e) {
       Omzet_Target: payload.omzetTarget,
       Vendor_ID: vendorId,
       No_Action_Proposal: '',
-      Status_Alur: 'MENUNGGU MAPPING AP',
+      Status_Alur: 'READY EXECUTION',
       Branding_Type: payload.brandingType,
       Take_Over: payload.takeOver,
       Blocking_Type: payload.blockingType,
@@ -2049,7 +2049,7 @@ function openVendorExecutionModal(trx) {
   const outlets = typeof getEffectiveOutletsWithDeals === 'function' ? getEffectiveOutletsWithDeals() : [];
   const outlet = outlets.find(o => String(o.Outlet_ID || '').trim() === String(trx.Outlet_ID || '').trim()) || trx.outletInfo || {};
   const st = String(trx.Status_Alur || '').toUpperCase();
-  const isReady = st.includes('READY') || st.includes('PARTIAL') || st.includes('EXECUTION');
+  const isReady = st.includes('READY') || st.includes('PARTIAL') || st.includes('EXECUTION') || st.includes('MENUNGGU MAPPING');
 
   let modal = document.getElementById('modalVendorExec');
   if (!modal) {
@@ -2125,7 +2125,7 @@ function openVendorExecutionModal(trx) {
           <div><span class="text-slate-400 block">Kontak / HP</span><strong class="text-slate-800">${outlet.Contact_Person || '-'}</strong></div>
         </div>
         <div class="pt-1 text-[11px] text-slate-600">
-          Program: <strong>${trx.Brand} — ${trx.Jenis_Program}</strong> • No. AP: <strong class="font-mono text-indigo-700">${trx.No_Action_Proposal || 'Menunggu AP'}</strong>
+          Program: <strong>${trx.Brand} — ${trx.Jenis_Program}</strong> • No. AP: <strong class="font-mono text-indigo-700">${trx.No_Action_Proposal || 'Direct (Tanpa AP)'}</strong>
         </div>
       </div>
 
@@ -2708,6 +2708,7 @@ async function printVendorExecutionDocument(docNo) {
   `);
   win.document.close();
 }
+
 
 
 
