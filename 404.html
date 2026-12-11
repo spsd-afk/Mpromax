@@ -1,0 +1,16 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>MPromax – Memuat Halaman...</title>
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      var base = path.toLowerCase().indexOf('/mpromax') === 0 ? '/Mpromax' : '';
+      sessionStorage.setItem('mpromax_spa_redirect', path + window.location.search + window.location.hash);
+      window.location.replace(base + '/');
+    })();
+  </script>
+</head>
+<body></body>
+</html>
